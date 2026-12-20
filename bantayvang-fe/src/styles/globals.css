@@ -1,0 +1,126 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Tailwind v4: bật chiến lược dark mode theo class (.dark trên <html>) thay vì
+   mặc định theo prefers-color-scheme, để ThemeToggle điều khiển thủ công được. */
+@custom-variant dark (&:is(.dark *));
+
+/* `@theme inline` (thay vì `@theme` trơn) để mỗi token trỏ qua 1 custom property
+   ở :root/.dark bên dưới - vừa giữ được opacity modifier (bg-primary/10...) hoạt
+   động đúng ở Tailwind v4, vừa cho phép .dark override toàn bộ token cùng lúc mà
+   không cần định nghĩa lại giá trị màu ở 2 nơi như trước. */
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-text: var(--warning-text);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --font-sans: var(--font-sans-family);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  /* Bệnh Viện Nhi Đồng 2 - Green primary #5b8e23 */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.18 0.02 145);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.02 145);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.02 145);
+  --primary: rgb(91, 142, 35);
+  --primary-foreground: rgb(255, 255, 255);
+  --secondary: rgb(240, 246, 235);
+  --secondary-foreground: rgb(91, 142, 35);
+  --muted: rgb(245, 247, 242);
+  --muted-foreground: rgb(120, 135, 105);
+  --accent: rgb(255, 245, 220);
+  --accent-foreground: rgb(91, 142, 35);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  /* Token trạng thái dùng chung cho Badge/Alert - thay cho việc mỗi trang tự chọn
+     blue-600 hoặc indigo-600 (info), hay lẫn lộn green và emerald (success) trước đây. */
+  --success: oklch(0.52 0.13 149);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.79 0.17 79);
+  --warning-foreground: oklch(0.28 0.08 79);
+  /* Dành riêng cho chữ đặt trên nền warning mờ (bg-warning/10-15, vd Badge/Alert) - khác với
+     --warning-foreground (dùng cho nền warning đặc, vd nút bấm) vì 2 ngữ cảnh cần độ sáng chữ
+     ngược nhau giữa 2 theme (xem bản dark bên dưới). */
+  --warning-text: oklch(0.45 0.15 70);
+  --info: oklch(0.55 0.19 255);
+  --info-foreground: oklch(0.985 0 0);
+  --border: rgb(220, 228, 212);
+  --input: rgb(220, 228, 212);
+  --ring: rgb(91, 142, 35);
+  --radius: 0.625rem;
+  --font-sans-family: 'Be Vietnam Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+.dark {
+  --background: oklch(0.17 0.012 145);
+  --foreground: oklch(0.94 0.01 145);
+  --card: oklch(0.21 0.014 145);
+  --card-foreground: oklch(0.94 0.01 145);
+  --popover: oklch(0.21 0.014 145);
+  --popover-foreground: oklch(0.94 0.01 145);
+  --primary: rgb(140, 199, 74);
+  --primary-foreground: rgb(20, 32, 8);
+  --secondary: oklch(0.27 0.02 145);
+  --secondary-foreground: oklch(0.9 0.03 145);
+  --muted: oklch(0.25 0.014 145);
+  --muted-foreground: oklch(0.68 0.02 145);
+  --accent: oklch(0.3 0.06 80);
+  --accent-foreground: oklch(0.92 0.05 80);
+  --destructive: oklch(0.65 0.2 27);
+  --destructive-foreground: oklch(0.98 0 0);
+  --success: oklch(0.68 0.15 149);
+  --success-foreground: oklch(0.15 0.03 149);
+  --warning: oklch(0.79 0.17 79);
+  --warning-foreground: oklch(0.22 0.06 79);
+  /* BUG FIX: trước đây badge/alert "warning" dùng --warning-foreground (chữ tối) cho cả 2 theme,
+     nhưng nền bg-warning/15 ở dark mode phủ lên card tối nên chữ tối-trên-tối gần như vô hình.
+     Token riêng này đảo độ sáng cho đúng ngữ cảnh "nền mờ": tối ở theme sáng, sáng ở theme tối. */
+  --warning-text: oklch(0.82 0.16 80);
+  --info: oklch(0.68 0.15 255);
+  --info-foreground: oklch(0.15 0.03 255);
+  --border: oklch(0.33 0.02 145);
+  --input: oklch(0.33 0.02 145);
+  --ring: rgb(140, 199, 74);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans-family);
+  }
+}

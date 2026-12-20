@@ -1,0 +1,18 @@
+node_modules/
+bin/
+obj/
+*.mp4
+/*.docx
+
+# Tài liệu và file phục vụ làm đồ án, không thuộc mã nguồn nộp
+.vscode/
+demo_import/
+ppt_src/
+templates_excel/
+test-imports/
+testing/
+KICH_BAN_*.md
+huong_dan_cai_dat.txt
+huong_dan_su_dung.txt
+CHAY_BACKEND.bat
+CHAY_FRONTEND.bat
