@@ -25,12 +25,10 @@ const TYPE_LABEL: Record<string, string> = {
 function StudentNotificationBell() {
   const [open, setOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationDto[]>([])
-  // Số chưa đọc + poll 60s + lắng nghe event realtime: dùng hook chung với header.tsx
   const { unreadCount, setUnreadCount } = useUnreadNotificationCount()
   const [loading, setLoading] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
 
-  // Load full notification list
   async function loadNotifications() {
     setLoading(true)
     try {
@@ -39,16 +37,14 @@ function StudentNotificationBell() {
         setNotifications(res.data.data)
         setUnreadCount(res.data.data.filter((n) => !n.isRead).length)
       }
-    } catch { /* silent */ }
+    } catch { }
     finally { setLoading(false) }
   }
 
-  // Open panel → load full list
   useEffect(() => {
     if (open) loadNotifications()
   }, [open])
 
-  // Close on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
@@ -64,7 +60,7 @@ function StudentNotificationBell() {
       await notificationsApi.markAsRead(id)
       setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)))
       setUnreadCount((c) => Math.max(0, c - 1))
-    } catch { /* silent */ }
+    } catch { }
   }
 
   async function handleMarkAllRead() {
@@ -72,7 +68,7 @@ function StudentNotificationBell() {
       await notificationsApi.markAllAsRead()
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
       setUnreadCount(0)
-    } catch { /* silent */ }
+    } catch { }
   }
 
   return (
@@ -92,7 +88,6 @@ function StudentNotificationBell() {
 
       {open && (
         <div className="absolute -right-12 sm:right-0 top-11 w-[320px] max-w-[calc(100vw-2rem)] bg-popover border border-border rounded-xl shadow-xl z-50 flex flex-col max-h-[480px]">
-          {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
             <span className="font-semibold text-popover-foreground text-sm">Thông báo</span>
             <div className="flex items-center gap-1">
@@ -115,7 +110,6 @@ function StudentNotificationBell() {
             </div>
           </div>
 
-          {/* Body */}
           <div className="overflow-y-auto flex-1">
             {loading ? (
               <div className="space-y-2 p-3">
@@ -232,7 +226,6 @@ export function StudentLayout() {
         <div className="flex items-center gap-2 sm:gap-3">
           <ThemeToggle className="text-white/85 hover:bg-white/15 hover:text-white" />
 
-          {/* Notification Bell */}
           <StudentNotificationBell />
 
           <div className="text-right hidden sm:block">
@@ -251,7 +244,6 @@ export function StudentLayout() {
         <Outlet />
       </main>
 
-      {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-20 flex h-16 items-center justify-around border-t border-border bg-card shadow-lg pb-safe">
         <NavLink
           to="/dashboard"

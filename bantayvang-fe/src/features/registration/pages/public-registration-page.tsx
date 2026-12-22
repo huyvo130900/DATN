@@ -9,7 +9,6 @@ import type { DepartmentDto } from '@/features/departments/types'
 import { toast as toastLib } from '@/lib/toast'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-
 export function PublicRegistrationPage() {
   const navigate = useNavigate()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -26,11 +25,6 @@ export function PublicRegistrationPage() {
     departmentId: '',
     examPurpose: '',
   })
-
-  // Đăng ký công khai không còn bước xác thực email bằng mã OTP (yêu cầu nghiệp vụ): thí sinh
-  // ngoài điền form là gửi được hồ sơ ngay. Email vẫn bắt buộc vì hệ thống gửi thông báo duyệt
-  // kèm thông tin đăng nhập về đó, nhưng việc đối chiếu địa chỉ email do quản trị viên thực hiện
-  // ở bước duyệt hồ sơ.
 
   useEffect(() => {
     async function fetchDepartments() {
@@ -53,9 +47,6 @@ export function PublicRegistrationPage() {
       toastLib.error('Vui lòng điền đầy đủ các trường bắt buộc')
       return
     }
-    // BUG FIX: department used to be optional here - a registration approved with no department
-    // produces an account with an empty Department, which the exam-list filter treats as
-    // "no restriction" and shows every campaign of every department. Require it up front.
     if (!formData.departmentId) {
       toastLib.error('Vui lòng chọn khoa/phòng muốn thi')
       return

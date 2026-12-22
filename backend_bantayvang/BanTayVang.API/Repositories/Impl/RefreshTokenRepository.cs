@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Repositories.Impl
 {
-    /// <summary>
-    /// Refresh token repository implementation
-    /// OWASP A07: Identification and Authentication Failures prevention
-    /// </summary>
     public class RefreshTokenRepository : BaseRepository<RefreshToken>, IRefreshTokenRepository
     {
         public RefreshTokenRepository(BanTayVangDbContext context) : base(context)

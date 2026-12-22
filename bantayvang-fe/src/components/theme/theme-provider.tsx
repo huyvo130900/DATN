@@ -16,7 +16,6 @@ function getInitialTheme(): Theme {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored === 'light' || stored === 'dark') return stored
   } catch {
-    // localStorage có thể bị chặn (private mode) - rơi về mặc định light bên dưới
   }
   return 'light'
 }
@@ -30,7 +29,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(STORAGE_KEY, theme)
     } catch {
-      // bỏ qua nếu localStorage không dùng được - theme vẫn áp dụng đúng cho phiên hiện tại
     }
   }, [theme])
 

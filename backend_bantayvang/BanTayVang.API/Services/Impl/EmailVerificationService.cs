@@ -15,7 +15,6 @@ namespace BanTayVang.API.Services.Impl
         private const int CodeExpiryMinutes = 10;
         private const int ResendCooldownSeconds = 60;
         private const int MaxFailedAttempts = 5;
-        // Sau khi verify, người dùng có tối đa 30 phút để "tiêu thụ" mã (nộp đơn / đổi mật khẩu)
         private const int ConsumeWindowMinutes = 30;
 
         public EmailVerificationService(
@@ -37,7 +36,6 @@ namespace BanTayVang.API.Services.Impl
 
             email = email.Trim().ToLowerInvariant();
 
-            // Chống spam: chỉ cho gửi lại sau ResendCooldownSeconds
             var recentCode = await _context.EmailVerificationCodes
                 .Where(c => c.Email == email && c.Purpose == purpose)
                 .OrderByDescending(c => c.CreatedAt)

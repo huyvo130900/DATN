@@ -138,8 +138,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        // ===== Sinh đề cho kỳ thi =====
-
         [HttpPost("{examCampaignId}/check-generation")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<ExamCheckResultDto>>> CheckGeneration(int examCampaignId, [FromBody] ExamGenerationConfigDto config)
@@ -191,10 +189,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Báo cáo "ai đủ điều kiện thi / ai đã thi" cho 1 kỳ thi - đáp ứng góp ý "lọc danh sách
-        /// thi, có những người nào được thi".
-        /// </summary>
         [HttpGet("{examCampaignId}/eligibility")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<ExamCampaignEligibilityDto>>>> GetEligibility(int examCampaignId)
@@ -214,10 +208,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Úp danh sách (Excel/CSV) mã nhân viên/tài khoản để chỉ định chính xác ai được thi - áp
-        /// dụng cho kỳ thi ở chế độ "Danh sách chỉ định" (AccessMode = AssignedList).
-        /// </summary>
         [HttpPost("{examCampaignId}/assign-from-excel")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<AssignFromExcelResultDto>>> AssignFromExcel(int examCampaignId, IFormFile file)

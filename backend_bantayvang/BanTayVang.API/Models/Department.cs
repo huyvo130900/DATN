@@ -3,9 +3,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BanTayVang.API.Models
 {
-    /// <summary>
-    /// Khoa/Phòng ban - quản lý phân quyền theo khoa
-    /// </summary>
     public class Department
     {
         [Key]
@@ -24,9 +21,6 @@ namespace BanTayVang.API.Models
 
         public bool Status { get; set; } = true;
 
-        /// <summary>
-        /// FK -> USER.Id - người phụ trách khoa
-        /// </summary>
         public int? DeptManagerId { get; set; }
 
         public int? CreatedBy { get; set; }

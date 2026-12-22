@@ -5,10 +5,6 @@ using System.Security.Claims;
 
 namespace BanTayVang.API.Attributes
 {
-    /// <summary>
-    /// Attribute to require specific roles for controller actions
-    /// OWASP A01: Broken Access Control prevention
-    /// </summary>
     [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
     public class RequireRoleAttribute : Attribute, IAuthorizationFilter
     {
@@ -21,7 +17,6 @@ namespace BanTayVang.API.Attributes
 
         public void OnAuthorization(AuthorizationFilterContext context)
         {
-            // Check if user is authenticated first
             if (context.HttpContext.User?.Identity?.IsAuthenticated != true)
             {
                 context.Result = new UnauthorizedObjectResult(new
@@ -33,7 +28,6 @@ namespace BanTayVang.API.Attributes
                 return;
             }
 
-            // Get user role from claims
             var roleClaim = context.HttpContext.User.FindFirst(ClaimTypes.Role)?.Value;
             if (string.IsNullOrEmpty(roleClaim))
             {
@@ -46,7 +40,6 @@ namespace BanTayVang.API.Attributes
                 return;
             }
 
-            // Parse role
             if (!Enum.TryParse<UserRole>(roleClaim, out var userRole))
             {
                 context.Result = new ForbiddenObjectResult(new
@@ -58,7 +51,6 @@ namespace BanTayVang.API.Attributes
                 return;
             }
 
-            // Check if user has required role
             if (!_requiredRoles.Contains(userRole))
             {
                 var requiredRoleNames = string.Join(", ", _requiredRoles.Select(r => r.ToString()));
@@ -73,9 +65,6 @@ namespace BanTayVang.API.Attributes
         }
     }
 
-    /// <summary>
-    /// Custom ForbiddenObjectResult for consistent error responses
-    /// </summary>
     public class ForbiddenObjectResult : ObjectResult
     {
         public ForbiddenObjectResult(object value) : base(value)

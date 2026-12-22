@@ -28,7 +28,6 @@ export function ExamWaitingPage() {
 
       if (myResultsRes.data.success && myResultsRes.data.data) {
         const map = new Map<string, ExamSubmissionDto>()
-        // Lấy bài thi gần nhất cho mỗi examPaperCode (sort theo submitTime desc)
         const sorted = [...myResultsRes.data.data].sort((a, b) => {
           const ta = a.submitTime ? new Date(a.submitTime).getTime() : 0
           const tb = b.submitTime ? new Date(b.submitTime).getTime() : 0
@@ -91,20 +90,15 @@ export function ExamWaitingPage() {
     return examCampaign.examPaperCode ? myResults.has(examCampaign.examPaperCode) : false
   }
 
-
-
   const hasExamPapers = (examCampaign: ExamCampaignDto) =>
     !!(examCampaign.examPaperCode || (examCampaign.totalExamPapers && examCampaign.totalExamPapers > 0) || (examCampaign.examPaperCodes && examCampaign.examPaperCodes.length > 0))
 
-  // Kỳ thi luyện tập tồn tại vĩnh viễn - tách hẳn khỏi danh sách kỳ thi thật (có/sắp có hạn) để
-  // đúng cảm giác "luôn ở đó", không lẫn vào giữa các kỳ thi có ngày giờ cụ thể.
   const practiceExams = examCampaigns.filter((k) => k.isPracticeMode && hasExamPapers(k))
 
   const available = examCampaigns.filter((examCampaign) => {
     if (examCampaign.isPracticeMode) return false
     if (!hasExamPapers(examCampaign)) return false
 
-    // Cho phép thi lại nếu còn hạn của kỳ thi
     const start = examCampaign.startTime ? new Date(examCampaign.startTime) : null
     const end = examCampaign.endTime ? new Date(examCampaign.endTime) : null
     if (start && start > now) return false
@@ -124,7 +118,6 @@ export function ExamWaitingPage() {
 
   return (
     <div className="max-w-2xl mx-auto py-8 px-4">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Phòng chờ thi</h1>
@@ -156,7 +149,6 @@ export function ExamWaitingPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Có thể thi ngay */}
           {available.length > 0 && (
             <section>
               <h2 className="text-sm font-semibold text-green-700 uppercase tracking-wide mb-2 flex items-center gap-1.5">
@@ -211,7 +203,6 @@ export function ExamWaitingPage() {
             </section>
           )}
 
-          {/* Sắp diễn ra */}
           {upcoming.length > 0 && (
             <section>
               <h2 className="text-sm font-semibold text-blue-600 uppercase tracking-wide mb-2 flex items-center gap-1.5">
@@ -236,7 +227,6 @@ export function ExamWaitingPage() {
             </section>
           )}
 
-          {/* Luyện tập - tồn tại vĩnh viễn, không giới hạn thời gian/số lần */}
           {practiceExams.length > 0 && (
             <section>
               <h2 className="text-sm font-semibold text-purple-700 uppercase tracking-wide mb-2 flex items-center gap-1.5">
@@ -265,7 +255,6 @@ export function ExamWaitingPage() {
             </section>
           )}
 
-          {/* Empty state */}
           {available.length === 0 && upcoming.length === 0 && practiceExams.length === 0 && !isLoading && (
             <div className="text-center py-16">
               <ClipboardList className="h-16 w-16 mx-auto text-gray-200 mb-4" />

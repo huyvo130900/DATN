@@ -15,7 +15,6 @@ namespace BanTayVang.API.DTOs.Question
         public string? ImageUrl { get; set; }
         public string? SuggestedAnswer { get; set; }
 
-        // Additional properties for enhanced question management
         public string? QuestionCategory { get; set; }
         public string? Level { get; set; }
         

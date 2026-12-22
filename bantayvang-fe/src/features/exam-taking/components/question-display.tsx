@@ -44,9 +44,6 @@ export function QuestionDisplay({
       const res = await apiClient.post<ApiResponse<{ fileUrl: string }>>(
         '/upload/essay-image',
         formData,
-        // BUG FIX: literal 'multipart/form-data' (no boundary) makes the browser send that exact
-        // Content-Type instead of auto-generating one with a boundary - `undefined` deletes
-        // apiClient's default 'application/json' header so the browser computes it correctly.
         { headers: { 'Content-Type': undefined } }
       )
       if (res.data.success && res.data.data?.fileUrl) {
@@ -64,7 +61,6 @@ export function QuestionDisplay({
 
   return (
     <div className="bg-card rounded-lg border p-6">
-      {/* Question header */}
       <div className="flex items-start gap-3 mb-4">
         <span className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-primary-foreground text-sm font-bold shrink-0">
           {question.questionOrder}
@@ -76,7 +72,6 @@ export function QuestionDisplay({
         </div>
       </div>
 
-      {/* Image — click để phóng to/thu nhỏ ngay trong card */}
       {question.imageUrl && (
         <div className="mb-4">
           <div
@@ -93,12 +88,11 @@ export function QuestionDisplay({
               className={cn(
                 'rounded-lg border object-contain transition-all duration-300 ease-in-out',
                 imgExpanded
-                  ? 'w-full max-h-[420px]'   // Phóng to: chiều rộng đầy card
-                  : 'max-h-36 max-w-[200px]'  // Ảnh nhỏ mặc định
+                  ? 'w-full max-h-[420px]'
+                  : 'max-h-36 max-w-[200px]'
               )}
             />
 
-            {/* Hint icon góc trên phải */}
             <div className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
               <div className="flex items-center gap-1 bg-black/60 text-white text-[11px] px-2 py-1 rounded-full shadow">
                 {imgExpanded
@@ -111,7 +105,6 @@ export function QuestionDisplay({
         </div>
       )}
 
-      {/* Choices */}
       {hasChoices && (
         <div className="space-y-2">
           {question.options.map((choice) => {
@@ -152,7 +145,6 @@ export function QuestionDisplay({
         </div>
       )}
 
-      {/* Essay input */}
       {!hasChoices && (
         <div className="mt-4 space-y-3">
           <textarea
@@ -163,7 +155,6 @@ export function QuestionDisplay({
             placeholder="Nhập câu trả lời..."
           />
 
-          {/* Essay image upload */}
           <div className="space-y-2">
             {essayImageUrl ? (
               <div className="relative inline-block">

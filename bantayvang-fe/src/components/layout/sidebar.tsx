@@ -12,9 +12,7 @@ interface SidebarProps {
   onToggle: () => void
   mobileOpen?: boolean
   onMobileClose?: () => void
-  /** Dòng phụ dưới tên bệnh viện, vd "Kiểm tra nội bộ" / "Quản lý Khoa". */
   subtitle?: string
-  /** Khối "Khoa: X" hiển thị riêng cho DeptManager - bỏ trống thì không hiện. */
   departmentLabel?: string
 }
 
@@ -46,7 +44,6 @@ export function Sidebar({
       'w-64',
       mobileOpen ? 'translate-x-0' : 'max-md:-translate-x-full'
     )}>
-      {/* Logo */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4 shrink-0">
         {!collapsed && (
           <div className="flex items-center gap-2 min-w-0">
@@ -73,7 +70,6 @@ export function Sidebar({
         </Button>
       </div>
 
-      {/* Khoa info (chỉ DeptManager truyền departmentLabel) */}
       {!collapsed && departmentLabel && (
         <div className="px-4 py-3 border-b border-white/10 bg-white/5">
           <div className="flex items-center gap-2">
@@ -83,7 +79,6 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Navigation */}
       <nav className="flex flex-col gap-0.5 p-2 overflow-y-auto flex-1">
         {items.map((item) => (
           <NavLink
@@ -104,7 +99,6 @@ export function Sidebar({
         ))}
       </nav>
 
-      {/* User info */}
       <div className={cn('border-t border-white/10 p-3 shrink-0', collapsed ? 'flex justify-center' : '')}>
         {!collapsed ? (
           <div className="space-y-2">

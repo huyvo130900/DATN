@@ -1,12 +1,3 @@
-// ============================================================
-// FILE: Services/Impl/ExamCampaignService.cs
-// FIX: Trạng thái ExamCampaign và CaThi tự động theo thời gian
-//
-// LỖI: Status lưu tĩnh trong DB ("DangChuanBi", "ChuaBatDau")
-//   → Dù đã đến giờ, trạng thái không thay đổi → UI hiện "Chưa bắt đầu"
-//   → FIX: Tính trạng thái động trong MapToDto, không cần cron job
-// ============================================================
-
 using BanTayVang.API.DTOs.Common;
 using BanTayVang.API.DTOs.Exam;
 using BanTayVang.API.DTOs.ExamCampaign;
@@ -18,7 +9,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Services.Impl
 {
-    /// <summary>Hàng trung gian dùng chung cho 2 nhánh (theo khoa / theo danh sách chỉ định) của GetEligibilityAsync.</summary>
     internal record EligibleUserRow(int Id, string? FullName, string? EmployeeCode, string? Department);
 
     public class ExamCampaignService : Services.Interfaces.IExamCampaignService
@@ -100,7 +90,6 @@ namespace BanTayVang.API.Services.Impl
                     return dto;
                 }).ToList();
 
-                // Filter theo trạng thái TÍNH TOÁN (không phải DB)
                 if (!string.IsNullOrEmpty(status))
                     result = result.Where(k => k.Status == status).ToList();
 
@@ -264,7 +253,6 @@ namespace BanTayVang.API.Services.Impl
                             : examCampaign.EndTime.Value))
                     : (DateTime?)null;
 
-                // Check if date has actually changed with a minute-precision threshold (0.1 minutes)
                 bool startChanged = dbStartLocal == null || Math.Abs((startLocal - dbStartLocal.Value).TotalMinutes) > 0.1;
                 bool endChanged = dbEndLocal == null || Math.Abs((endLocal - dbEndLocal.Value).TotalMinutes) > 0.1;
 
@@ -294,7 +282,6 @@ namespace BanTayVang.API.Services.Impl
                 examCampaign.TotalQuestions = dto.TotalQuestions;
                 examCampaign.DurationMinutes = dto.DurationMinutes;
 
-                // Sync related exams (ExamPaper) properties if time/name has changed
                 var relatedExams = await _context.Set<ExamPaper>()
                     .Where(d => d.ExamCampaignId == id)
                     .ToListAsync();
@@ -321,8 +308,6 @@ namespace BanTayVang.API.Services.Impl
                     exam.Department = donViToChuc;
                 }
 
-                // Replace the department set wholesale - simpler and safer than diffing, and this
-                // is an admin/dept-manager config action, not a hot path.
                 foreach (var oldLink in examCampaign.ExamCampaignDepartments.ToList())
                 {
                     examCampaign.ExamCampaignDepartments.Remove(oldLink);
@@ -365,14 +350,6 @@ namespace BanTayVang.API.Services.Impl
             }
         }
 
-        /// <summary>
-        /// Báo cáo "ai đủ điều kiện thi / ai đã thi" cho 1 kỳ thi, kèm kết quả thi mới nhất (nếu
-        /// có) của từng người trong ExamSubmissions. Roster phụ thuộc AccessMode:
-        /// - "Department": roster theo (các) khoa gán cho kỳ thi (ExamCampaignDepartments); không
-        ///   gán khoa nào (danh sách rỗng) giữ hành vi cũ "Tất cả khoa".
-        /// - "AssignedList": roster là đúng những người có ExamAssignment active với 1 trong các
-        ///   đề thi của kỳ thi này - đây chính là nhóm ValidateStartExamAsync sẽ cho phép thi.
-        /// </summary>
         public async Task<BaseResponseDto<List<ExamCampaignEligibilityDto>>> GetEligibilityAsync(int examCampaignId)
         {
             try
@@ -417,7 +394,6 @@ namespace BanTayVang.API.Services.Impl
                     .Where(s => s.ExamCampaignId == examCampaignId && s.UserId != null)
                     .OrderByDescending(s => s.SubmitTime)
                     .ToListAsync();
-                // Mỗi người có thể thi lại nhiều lần - chỉ lấy lần nộp gần nhất cho báo cáo này.
                 var latestByUser = submissions
                     .GroupBy(s => s.UserId!.Value)
                     .ToDictionary(g => g.Key, g => g.First());
@@ -449,12 +425,6 @@ namespace BanTayVang.API.Services.Impl
             }
         }
 
-        /// <summary>
-        /// Đọc file Excel/CSV chứa danh sách mã nhân viên/tên đăng nhập và gán quyền thi cho đúng
-        /// những người đó vào 1 kỳ thi ở chế độ "Chỉ định danh sách" (AccessMode = AssignedList).
-        /// Chỉ TÌM tài khoản đã tồn tại (không tạo mới) rồi gán ExamAssignment cho từng đề thi của
-        /// kỳ thi - đây chính là điều kiện ValidateStartExamAsync kiểm tra khi thí sinh bắt đầu thi.
-        /// </summary>
         public async Task<BaseResponseDto<AssignFromExcelResultDto>> AssignFromExcelAsync(int examCampaignId, IFormFile file)
         {
             if (file == null || file.Length == 0)
@@ -522,11 +492,6 @@ namespace BanTayVang.API.Services.Impl
             }
         }
 
-        /// <summary>
-        /// Đọc cột đầu tiên chứa mã nhân viên/tên đăng nhập từ file .csv hoặc .xlsx. Chấp nhận cả
-        /// file có dòng tiêu đề (tự nhận diện "mã nhân viên"/"tài khoản"/"username") lẫn file chỉ
-        /// có 1 cột danh sách thuần không tiêu đề - đúng dạng người dùng thường copy/paste ra.
-        /// </summary>
         private static List<string> ReadCodesFromFile(IFormFile file)
         {
             var codes = new List<string>();
@@ -594,27 +559,13 @@ namespace BanTayVang.API.Services.Impl
             }
         }
 
-
-
-        // ============================================================
-        // FIX: Tính trạng thái ĐỘNG từ thời gian thực
-        // Không phụ thuộc vào giá trị lưu trong DB
-        // ============================================================
-
-        /// <summary>
-        /// Tính trạng thái ExamCampaign theo giờ hiện tại
-        /// </summary>
         private static string ComputeExamCampaignStatus(ExamCampaign k)
         {
             var nowUtc = DateTime.UtcNow;
 
-            // Kỳ thi luyện tập tồn tại vĩnh viễn - không tự chuyển DaKetThuc theo EndTime như kỳ
-            // thi thật. Vẫn tôn trọng TamDung/DaKetThuc nếu admin CHỦ ĐỘNG đặt (vd để tạm khóa
-            // hoặc dừng hẳn/xóa kỳ thi luyện tập), chỉ bỏ qua phần tự động tính theo EndTime.
             if (k.IsPracticeMode)
                 return (k.Status == "TamDung" || k.Status == "DaKetThuc") ? k.Status : "DangDienRa";
 
-            // Nếu trạng thái trong DB là DaKetThuc hoặc TamDung -> tôn trọng tuyệt đối
             if (k.Status == "DaKetThuc" || k.Status == "TamDung")
                 return k.Status;
 
@@ -630,15 +581,12 @@ namespace BanTayVang.API.Services.Impl
                     : DateTime.SpecifyKind(k.EndTime.Value, DateTimeKind.Utc))
                 : (DateTime?)null;
 
-            // Nếu thời gian kết thúc đã qua -> DaKetThuc
             if (endUtc.HasValue && nowUtc > endUtc.Value)
                 return "DaKetThuc";
 
-            // Nếu trạng thái trong DB được set là DangDienRa -> tôn trọng
             if (k.Status == "DangDienRa")
                 return "DangDienRa";
 
-            // Tính toán động theo thời gian
             if (startUtc.HasValue && nowUtc >= startUtc.Value)
                 return "DangDienRa";
             if (startUtc.HasValue && nowUtc < startUtc.Value)
@@ -647,10 +595,6 @@ namespace BanTayVang.API.Services.Impl
             return k.Status ?? "DangChuanBi";
         }
 
-        /// <summary>
-        /// Tên hiển thị "Đơn vị tổ chức": tên khoa duy nhất nếu 1 khoa, liệt kê nếu vài khoa,
-        /// hoặc rút gọn "X và N khoa khác" nếu quá nhiều - tránh chuỗi quá dài trên UI.
-        /// </summary>
         private static string? BuildOrganizedBy(List<Department> departments)
         {
             if (departments.Count == 0) return null;
@@ -671,7 +615,7 @@ namespace BanTayVang.API.Services.Impl
                 DepartmentNames = departments.Select(d => d.DepartmentName).ToList(),
                 AccessMode = k.AccessMode,
                 IsPracticeMode = k.IsPracticeMode,
-                Status = ComputeExamCampaignStatus(k), // FIX: tính động
+                Status = ComputeExamCampaignStatus(k),
                 StartTime = k.StartTime.HasValue ? DateTime.SpecifyKind(k.StartTime.Value, DateTimeKind.Utc) : null,
                 EndTime = k.EndTime.HasValue ? DateTime.SpecifyKind(k.EndTime.Value, DateTimeKind.Utc) : null,
                 OrganizedBy = k.OrganizedBy,
@@ -682,17 +626,6 @@ namespace BanTayVang.API.Services.Impl
             };
         }
 
-        // ============================================================
-        // MULTIPLE EXAMS CHECK & GENERATION
-        // ============================================================
-
-        /// <summary>
-        /// Danh sách khoa dùng để lọc ngân hàng câu hỏi khi sinh đề, hoặc null nếu không giới hạn
-        /// khoa. Ưu tiên <see cref="ExamGenerationConfigDto.DepartmentNames"/> (hỗ trợ 1-n khoa,
-        /// đúng với việc kỳ thi giờ có thể gán nhiều khoa); nếu trống mới rơi về
-        /// <see cref="ExamGenerationConfigDto.Department"/> (chuỗi đơn, dùng cho luồng Quản lý
-        /// khoa - luôn đúng 1 khoa của chính họ).
-        /// </summary>
         private static List<string>? ResolveDeptFilter(ExamGenerationConfigDto config)
         {
             var names = (config.DepartmentNames ?? new List<string>())
@@ -732,16 +665,13 @@ namespace BanTayVang.API.Services.Impl
                     .Select(g => g.First())
                     .ToList();
 
-                // Group and count questions
-                // Hỗ trợ tất cả dạng tên loại câu hỏi Tự luận được lưu trong DB
-                bool IsEssay(Question q) => EssayQuestionHelper.IsEssay(q); // KHONG hardcode QuestionCategoryId == 3 nua - ID danh muc co the khac nhau giua cac moi truong/seed data
+                bool IsEssay(Question q) => EssayQuestionHelper.IsEssay(q);
                 bool IsMC(Question q) => !IsEssay(q);
 
                 string NormalizeDifficulty(string? difficulty)
                 {
                     if (string.IsNullOrEmpty(difficulty)) return "Dễ";
                     var d = difficulty.ToLower().Trim();
-                    // Hỗ trợ giá trị số lưu trong DB: "1"=Dễ, "2"=Trung bình, "3"=Khó
                     if (d == "3" || d.Contains("khó") || d.Contains("hard")) return "Khó";
                     if (d == "2" || d.Contains("trung bình") || d.Contains("medium") || d.Contains("vừa")) return "Trung bình";
                     return "Dễ";
@@ -795,8 +725,6 @@ namespace BanTayVang.API.Services.Impl
                     result.CanGenerate = false;
                 }
 
-                // If global targets are satisfied, verify cell distribution (each cell's per-exam
-                // count times the number of exams must still fit the bank for that cell).
                 if (result.CanGenerate)
                 {
                     bool canDistribute = false;
@@ -861,7 +789,6 @@ namespace BanTayVang.API.Services.Impl
 
                 var targetDeptNames = ResolveDeptFilter(config);
 
-                // 1. Run check (reuses the same config, so it sees the exact same dept filter)
                 var checkRes = await CheckExamsAvailabilityAsync(examCampaignId, config);
                 if (!checkRes.Success || checkRes.Data == null || !checkRes.Data.CanGenerate)
                 {
@@ -869,7 +796,6 @@ namespace BanTayVang.API.Services.Impl
                     return new BaseResponseDto { Success = false, Message = "Kiểm tra ngân hàng câu hỏi không đạt yêu cầu", Errors = errors };
                 }
 
-                // 2. Resolve cells
                 int targetEE = 0, targetME = 0, targetHE = 0;
                 int targetEM = 0, targetMM = 0, targetHM = 0;
                 bool solved = false;
@@ -920,8 +846,6 @@ namespace BanTayVang.API.Services.Impl
                     .Select(g => g.First())
                     .ToList();
 
-                // Giữ nguyên quy tắc của EssayQuestionHelper.IsEssay: thuộc danh mục tự luận,
-                // HOẶC không có đáp án nào.
                 bool IsEssay(QuestionPoolItem q) => EssayQuestionHelper.IsEssayCategory(q.CategoryName) || q.OptionCount == 0;
                 bool IsMC(QuestionPoolItem q) => !IsEssay(q);
 
@@ -929,7 +853,6 @@ namespace BanTayVang.API.Services.Impl
                 {
                     if (string.IsNullOrEmpty(difficulty)) return "Dễ";
                     var d = difficulty.ToLower().Trim();
-                    // Hỗ trợ giá trị số lưu trong DB: "1"=Dễ, "2"=Trung bình, "3"=Khó
                     if (d == "3" || d.Contains("khó") || d.Contains("hard")) return "Khó";
                     if (d == "2" || d.Contains("trung bình") || d.Contains("medium") || d.Contains("vừa")) return "Trung bình";
                     return "Dễ";
@@ -946,13 +869,11 @@ namespace BanTayVang.API.Services.Impl
                 using var transaction = await _context.Database.BeginTransactionAsync();
                 try
                 {
-                    // Create n exams
                     for (int i = 0; i < config.NumberOfExams; i++)
                     {
                         var examPaperCode = $"{examCampaign.CampaignName.Replace(" ", "_")}_DE_{i + 1}_{Guid.NewGuid().ToString("N")[..6]}".ToUpper();
                         var examPaperName = $"{examCampaign.CampaignName} - Đề {i + 1}";
 
-                        // Determine duration from ky thi or default to 60
                         int duration = 60;
                         if (examCampaign.DurationMinutes.HasValue && examCampaign.DurationMinutes.Value > 0)
                         {
@@ -1015,11 +936,6 @@ namespace BanTayVang.API.Services.Impl
             }
         }
 
-        /// <summary>
-        /// Bản chiếu nhẹ của Question dùng riêng cho thuật toán sinh đề: chỉ những trường thật sự
-        /// cần (Id để gắn vào đề, Content để loại trùng, Difficulty + CategoryName + OptionCount
-        /// để phân loại dễ/TB/khó và tự luận/trắc nghiệm). Tránh nạp cả entity kèm mọi đáp án.
-        /// </summary>
         private sealed class QuestionPoolItem
         {
             public int Id { get; init; }

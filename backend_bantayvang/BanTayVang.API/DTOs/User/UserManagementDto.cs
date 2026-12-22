@@ -2,9 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BanTayVang.API.DTOs.User
 {
-    /// <summary>
-    /// User information DTO for management
-    /// </summary>
     public class UserDto
     {
         public int Id { get; set; }
@@ -25,9 +22,6 @@ namespace BanTayVang.API.DTOs.User
         public string? PhoneNumber { get; set; }
     }
 
-    /// <summary>
-    /// DTO for creating user by admin
-    /// </summary>
     public class CreateUserDto
     {
         [Required]
@@ -48,14 +42,10 @@ namespace BanTayVang.API.DTOs.User
         public string? Email { get; set; }
         public string? PhoneNumber { get; set; }
         public int RoleId { get; set; } = 3;
-        /// <summary>Bắt buộc khi RoleId = 5 (DeptManager)</summary>
         public int? DeptManagerDeptId { get; set; }
         public bool Status { get; set; } = true;
     }
 
-    /// <summary>
-    /// DTO for updating user by admin
-    /// </summary>
     public class UpdateUserDto
     {
         [Required]
@@ -72,9 +62,6 @@ namespace BanTayVang.API.DTOs.User
         public bool Status { get; set; }
     }
 
-    /// <summary>
-    /// DTO for filtering users
-    /// </summary>
     public class UserFilterDto
     {
         public int PageNumber { get; set; } = 1;
@@ -86,9 +73,6 @@ namespace BanTayVang.API.DTOs.User
         public bool IncludeDeleted { get; set; } = false;
     }
 
-    /// <summary>
-    /// DTO representing the result of user Excel import
-    /// </summary>
     public class ExcelImportResultDto
     {
         public int Success { get; set; }

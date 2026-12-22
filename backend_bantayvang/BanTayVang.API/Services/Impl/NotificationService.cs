@@ -113,7 +113,6 @@ namespace BanTayVang.API.Services.Impl
 
                 var targetUsers = new List<User>();
 
-                // Case 1: Send to specific user
                 if (createDto.UserId.HasValue)
                 {
                     var targetUser = await _context.Users.FindAsync(createDto.UserId.Value);
@@ -127,7 +126,6 @@ namespace BanTayVang.API.Services.Impl
 
                     targetUsers.Add(targetUser);
                 }
-                // Case 2: Send to specific department
                 else if (!string.IsNullOrEmpty(createDto.Department))
                 {
                     if (isSenderDeptManager && createDto.Department != sender.Department)
@@ -139,18 +137,15 @@ namespace BanTayVang.API.Services.Impl
 
                     if (isSenderDeptManager)
                     {
-                        // Quản lý khoa gửi -> Chỉ thí sinh trong khoa nhận (role 3), admin không nhận.
                         query = query.Where(u => u.RoleId == 3);
                     }
                     else if (isSenderAdmin)
                     {
-                        // Admin gửi -> Cả quản lý khoa (role 5) và thí sinh (role 3) đều nhận
                         query = query.Where(u => u.RoleId == 3 || u.RoleId == 5);
                     }
 
                     targetUsers = await query.ToListAsync();
                 }
-                // Case 3: Broadcast to all
                 else
                 {
                     if (!isSenderAdmin)
@@ -185,7 +180,6 @@ namespace BanTayVang.API.Services.Impl
 
                 await _context.SaveChangesAsync();
 
-                // Push notifications via SignalR to each user in real-time
                 foreach (var notification in createdNotifications)
                 {
                     if (notification.UserId.HasValue)

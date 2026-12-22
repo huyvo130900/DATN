@@ -22,9 +22,6 @@ interface ImportResult {
   errors?: string[]
 }
 
-// -------------------------------------------------------
-// Bước 2: Màn hình Preview — xem và sửa đáp án mẫu
-// -------------------------------------------------------
 function PreviewStep({
   questions,
   onBack,
@@ -62,7 +59,6 @@ function PreviewStep({
                 <p className="text-sm text-gray-800 leading-snug">{q.content}</p>
               </div>
 
-              {/* Đáp án mẫu — tùy chọn */}
               <div className="pl-7">
                 <label className="block text-[11px] font-semibold text-gray-500 mb-1">
                   Đáp án mẫu <span className="text-gray-400 font-normal">(tùy chọn)</span>
@@ -96,9 +92,6 @@ function PreviewStep({
   )
 }
 
-// -------------------------------------------------------
-// Main Dialog
-// -------------------------------------------------------
 export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialogProps) {
   const [file, setFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
@@ -163,7 +156,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
     }
   }
 
-  // Bước 1: Preview (chỉ áp dụng cho Tự luận)
   async function handlePreview() {
     if (!file || !selectedKhoa || !selectedLoai) return
     setIsUploading(true)
@@ -173,9 +165,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
       if (res.data.success && res.data.data) {
         setPreviewQuestions(res.data.data)
       } else {
-        // BUG FIX: dropped the per-row `errors` list the API returns (still shown correctly by
-        // handleDirectImport below) - without it, the admin only sees a generic failure message
-        // and has no way to tell which rows in their file are wrong.
         setResult({ success: false, message: res.data.message || 'Không đọc được file', errors: (res.data as any).errors })
       }
     } catch (err: any) {
@@ -187,7 +176,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
     }
   }
 
-  // Bước 2: Import thật (kèm đáp án mẫu đã chỉnh)
   async function handleConfirmImport(editedQuestions: QuestionDto[]) {
     if (!selectedLoai) return
     setIsImporting(true)
@@ -218,7 +206,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
     }
   }
 
-  // Import trực tiếp (Trắc nghiệm)
   async function handleDirectImport() {
     if (!file || !selectedKhoa || !selectedLoai) return
     setIsUploading(true)
@@ -257,15 +244,7 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !isUploading && !isImporting) onClose() }}>
-      {/* BUG FIX: the base DialogContent already caps height at max-h-[90vh] overflow-y-auto,
-          but this dialog overrides overflow to `hidden` (to stop a double scrollbar) while
-          keeping a fixed max-h-[Xvh] on just the middle content - on short viewports, header +
-          that fixed vh + footer together can exceed 90vh, and with overflow-hidden the footer
-          (holding the actual "Bắt đầu import"/"Xác nhận Import" button) gets silently clipped
-          off with no way to scroll to it. flex column + flex-1 on the middle section keeps
-          header/footer always visible and only the middle area scrolls, regardless of viewport height. */}
       <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden flex flex-col" hideClose>
-        {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border bg-info/5 shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-info text-info-foreground rounded-lg">
@@ -285,7 +264,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
           </DialogClose>
         </div>
 
-        {/* STEP 2: Preview */}
         {previewQuestions ? (
           <PreviewStep
             questions={previewQuestions}
@@ -295,10 +273,8 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
           />
         ) : (
           <>
-            {/* STEP 1: Cấu hình + Upload */}
             <div className="p-6 space-y-6 flex-1 min-h-0 overflow-y-auto">
               
-              {/* Bước 1: Chọn Khoa */}
               <div className="space-y-2.5 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
                 <label className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
                   <div className="flex items-center justify-center h-5 w-5 rounded-full bg-blue-100 text-blue-700 text-xs">1</div>
@@ -331,7 +307,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
                 )}
               </div>
 
-              {/* Bước 2: Chọn Loại */}
               <div className="space-y-2.5 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
                 <label className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
                   <div className="flex items-center justify-center h-5 w-5 rounded-full bg-indigo-100 text-indigo-700 text-xs">2</div>
@@ -343,12 +318,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
                       {
                         id: tracNghiemId,
                         label: 'Trắc nghiệm',
-                        // BUG FIX: Tailwind's build-time scanner only picks up class names that
-                        // appear as literal strings in source - a template-built name like
-                        // `border-${color}-500` is invisible to it. Full literal strings per
-                        // option (not a `color` variable) so both variants actually ship in the
-                        // compiled CSS instead of only the one that happens to coincidentally
-                        // appear elsewhere in the codebase.
                         selectedClass: 'border-blue-500 bg-blue-50/50 text-blue-700 shadow-sm ring-2 ring-blue-500/20 ring-offset-1',
                         ribbonClass: 'bg-blue-500',
                       },
@@ -380,7 +349,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
                 </div>
               </div>
 
-              {/* Bước 3+4: Template & Upload */}
               {isFormValid ? (
                 <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
                   <div className="bg-emerald-50/50 border border-emerald-200/60 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -441,7 +409,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
                 </div>
               )}
 
-              {/* Result Area */}
               {result && (
                 <div className={`p-4 rounded-xl border animate-in slide-in-from-top-2 ${
                   result.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
@@ -468,7 +435,6 @@ export function ImportExcelDialog({ open, onClose, onSuccess }: ImportExcelDialo
               )}
             </div>
 
-            {/* Footer */}
             <div className="flex justify-end gap-2.5 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
               <Button variant="outline" onClick={onClose} disabled={isUploading} className="rounded-lg text-sm bg-white hover:bg-gray-50 border-gray-200">
                 Hủy bỏ

@@ -1,16 +1,3 @@
-// ============================================================
-// FILE: src/features/exam-taking/hooks/use-exam-timer.ts
-// FIX: Bài thi kết thúc ngay khi vào
-//
-// LỖI: initialSeconds = examInfo?.remainingTimeSeconds ?? 0
-//   → Khi component mount, examInfo chưa load xong → remainingTimeSeconds = undefined
-//   → initialSeconds = 0 → useEffect thấy remainingSeconds <= 0 → gọi onTimeUp() ngay
-//   → nộp bài luôn dù chưa làm gì!
-//
-// FIX: Chỉ start timer sau khi initialSeconds > 0 lần đầu tiên.
-//   Dùng flag "hasStarted" để không gọi onTimeUp khi initialSeconds vẫn là 0.
-// ============================================================
-
 import { useState, useEffect, useCallback, useRef } from 'react'
 
 interface UseExamTimerOptions {

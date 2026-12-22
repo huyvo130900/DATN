@@ -3,10 +3,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BanTayVang.API.Models
 {
-    /// <summary>
-    /// Exam assignment - assign users to specific exams
-    /// OWASP A01: Access Control - only assigned users can take the exam
-    /// </summary>
     public class ExamAssignment
     {
         [Key]
@@ -25,7 +21,7 @@ namespace BanTayVang.API.Models
 
         public DateTime? CustomStartTime { get; set; }
 
-        public int? ExtraMinutes { get; set; } // Additional time (gia hạn)
+        public int? ExtraMinutes { get; set; }
 
         public bool IsActive { get; set; } = true;
 

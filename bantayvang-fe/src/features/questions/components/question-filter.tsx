@@ -16,7 +16,6 @@ interface QuestionFilterProps {
   onImportClick: () => void
   onImportWordClick: () => void
   hideKhoaFilter?: boolean
-  // Admin truyền vào danh sách khoa động (lấy từ dữ liệu thực tế)
   khoaList?: string[]
   kyThiList?: ExamCampaignDto[]
   deThiList?: ExamPaperDto[]
@@ -38,7 +37,6 @@ export function QuestionFilter({
   const [searchQuery, setSearchQuery] = useState('')
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  // Đóng dropdown khi click ra ngoài
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -59,9 +57,7 @@ export function QuestionFilter({
 
   return (
     <div className="space-y-3 mb-4">
-      {/* Dòng filter + nút tạo/import */}
       <div className="flex flex-wrap items-center gap-3">
-        {/* Tìm kiếm */}
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -72,7 +68,6 @@ export function QuestionFilter({
           />
         </div>
 
-        {/* Lọc theo khoa (dropdown search) */}
         {!hideKhoaFilter && khoaList.length > 0 && (
           <div className="relative" ref={dropdownRef}>
             <button
@@ -107,7 +102,6 @@ export function QuestionFilter({
                 </div>
 
                 <div className="overflow-y-auto flex-1 py-1 max-h-48 text-sm">
-                  {/* Option: Tất cả khoa */}
                   <button
                     type="button"
                     onClick={() => {
@@ -122,7 +116,6 @@ export function QuestionFilter({
                     {!selectedKhoa && <Check className="h-4 w-4 text-info" />}
                   </button>
 
-                  {/* Options: Danh sách khoa đã lọc */}
                   {filteredKhoa.map((khoa) => (
                     <button
                       key={khoa}
@@ -151,7 +144,6 @@ export function QuestionFilter({
           </div>
         )}
 
-        {/* Lọc theo loại câu hỏi */}
         <Select
           value={filter.questionCategoryId != null ? String(filter.questionCategoryId) : '__all__'}
           onValueChange={(v) => onFilterChange({ questionCategoryId: v === '__all__' ? undefined : Number(v), pageNumber: 1 })}
@@ -165,7 +157,6 @@ export function QuestionFilter({
           </SelectContent>
         </Select>
 
-        {/* Lọc theo mức độ khó */}
         <Select
           value={filter.difficulty || '__all__'}
           onValueChange={(v) => onFilterChange({ difficulty: v === '__all__' ? undefined : v, pageNumber: 1 })}
@@ -179,7 +170,6 @@ export function QuestionFilter({
           </SelectContent>
         </Select>
 
-        {/* Lọc theo kỳ thi */}
         <Select
           value={filter.examCampaignId != null ? String(filter.examCampaignId) : '__all__'}
           onValueChange={(v) => onFilterChange({ examCampaignId: v === '__all__' ? undefined : Number(v), pageNumber: 1 })}
@@ -193,7 +183,6 @@ export function QuestionFilter({
           </SelectContent>
         </Select>
 
-        {/* Lọc theo đề thi */}
         <Select
           value={filter.examPaperId != null ? String(filter.examPaperId) : '__all__'}
           onValueChange={(v) => onFilterChange({ examPaperId: v === '__all__' ? undefined : Number(v), pageNumber: 1 })}
@@ -209,7 +198,6 @@ export function QuestionFilter({
           </SelectContent>
         </Select>
 
-        {/* Lọc trùng lặp - Chỉ hiển thị khi chọn 1 khoa nhất định */}
         {!!filter.department && (
           <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground bg-muted/50 border border-input px-3 h-10 rounded-md hover:bg-muted transition-colors select-none">
             <Checkbox

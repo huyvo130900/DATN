@@ -1,9 +1,5 @@
 namespace BanTayVang.API.Services.Interfaces.Validation
 {
-    /// <summary>
-    /// Validation result DTO with detailed error information
-    /// Follows OWASP secure error handling
-    /// </summary>
     public class ValidationResultDto
     {
         public bool IsValid { get; set; }

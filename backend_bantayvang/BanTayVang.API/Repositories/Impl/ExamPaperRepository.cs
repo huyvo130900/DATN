@@ -59,13 +59,11 @@ namespace BanTayVang.API.Repositories.Impl
         {
             try
             {
-                // Xóa câu hỏi cũ
                 var existingQuestions = await _context.ExamPaperQuestions
                     .Where(dc => dc.ExamPaperId == ExamPaperId)
                     .ToListAsync();
                 _context.ExamPaperQuestions.RemoveRange(existingQuestions);
 
-                // Thêm câu hỏi mới
                 foreach (var questionId in questionIds)
                 {
                     _context.ExamPaperQuestions.Add(new ExamPaperQuestion
@@ -88,13 +86,11 @@ namespace BanTayVang.API.Repositories.Impl
         {
             try
             {
-                // Remove existing questions
                 var existingQuestions = await _context.ExamPaperQuestions
                     .Where(dc => dc.ExamPaperId == examId)
                     .ToListAsync();
                 _context.ExamPaperQuestions.RemoveRange(existingQuestions);
 
-                // Add new questions
                 foreach (var questionId in questionIds)
                 {
                     _context.ExamPaperQuestions.Add(new ExamPaperQuestion
@@ -137,8 +133,6 @@ namespace BanTayVang.API.Repositories.Impl
                 return null;
             }
 
-            // 1. Check if the candidate has an active (InProgress/Paused) session in this ExamCampaign.
-            // If they do, they must resume it, so return the exam associated with that session.
             var activeSession = await _context.ExamSubmissions
                 .Where(b => b.UserId == userId 
                          && b.ExamCampaignId == examCampaignId 
@@ -156,23 +150,17 @@ namespace BanTayVang.API.Repositories.Impl
                 }
             }
 
-            // 2. Candidate is starting a new attempt.
-            // Retrieve all past sessions of this candidate in this ExamCampaign.
             var pastSessions = await _context.ExamSubmissions
                 .Where(b => b.UserId == userId 
                          && b.ExamCampaignId == examCampaignId 
                          && b.ExamPaperId.HasValue)
                 .ToListAsync(cancellationToken);
 
-            // Group and count attempts per exam ID
             var examAttemptCounts = pastSessions
                 .GroupBy(b => b.ExamPaperId!.Value)
                 .ToDictionary(g => g.Key, g => g.Count());
 
-            // 3. Determine the preferred starting exam index for the candidate
             int startIndex = -1;
-            // A campaign can now be scoped to 1-n departments (ExamCampaignDepartments) instead of
-            // one - pool students from every linked department for the round-robin index.
             var campaignDeptNames = await _context.Set<ExamCampaignDepartment>()
                 .Where(kd => kd.ExamCampaignId == examCampaignId)
                 .Select(kd => kd.Department!.DepartmentName)
@@ -197,7 +185,6 @@ namespace BanTayVang.API.Repositories.Impl
                 startIndex = userId % kyThiExams.Count;
             }
 
-            // 4. Sort the exams by the number of attempts (ascending), and then by the preferred sequence order (ascending)
             int N = kyThiExams.Count;
             var sortedExams = kyThiExams
                 .Select((exam, i) => new
@@ -227,13 +214,11 @@ namespace BanTayVang.API.Repositories.Impl
             if (entity == null)
                 return false;
 
-            // Delete associated ExamPaperQuestions first to prevent FK violation
             if (entity.ExamPaperQuestions != null && entity.ExamPaperQuestions.Any())
             {
                 _context.ExamPaperQuestions.RemoveRange(entity.ExamPaperQuestions);
             }
 
-            // Delete associated ExamAssignments if any
             var assignments = await _context.ExamAssignments
                 .Where(a => a.ExamId == id)
                 .ToListAsync();
@@ -242,7 +227,6 @@ namespace BanTayVang.API.Repositories.Impl
                 _context.ExamAssignments.RemoveRange(assignments);
             }
 
-            // Delete associated ExamSubmissions and their children (CheatWarnings and SubmissionDetails) if any
             var examSubmissions = await _context.ExamSubmissions
                 .Include(b => b.CheatWarnings)
                 .Include(b => b.SubmissionDetails)

@@ -6,9 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Controller for managing question categories and types
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
@@ -21,11 +18,6 @@ namespace BanTayVang.API.Controllers
             _categoryService = categoryService;
         }
 
-        // ===== Question Types (Loai cau hoi) =====
-
-        /// <summary>
-        /// Lấy danh sách tất cả loại câu hỏi
-        /// </summary>
         [HttpGet("types")]
         public async Task<ActionResult<BaseResponseDto<List<QuestionCategoryDto>>>> GetQuestionTypes()
         {
@@ -33,9 +25,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Lấy chi tiết loại câu hỏi theo ID
-        /// </summary>
         [HttpGet("types/{id}")]
         public async Task<ActionResult<BaseResponseDto<QuestionCategoryDto>>> GetQuestionType(int id)
         {
@@ -45,9 +34,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Tạo loại câu hỏi mới
-        /// </summary>
         [HttpPost("types")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto<QuestionCategoryDto>>> CreateQuestionType([FromBody] CreateQuestionCategoryDto createDto)
@@ -58,9 +44,6 @@ namespace BanTayVang.API.Controllers
             return CreatedAtAction(nameof(GetQuestionType), new { id = result.Data?.Id }, result);
         }
 
-        /// <summary>
-        /// Cập nhật loại câu hỏi
-        /// </summary>
         [HttpPut("types/{id}")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto<QuestionCategoryDto>>> UpdateQuestionType(int id, [FromBody] CreateQuestionCategoryDto updateDto)
@@ -71,9 +54,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Xóa loại câu hỏi
-        /// </summary>
         [HttpDelete("types/{id}")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto>> DeleteQuestionType(int id)

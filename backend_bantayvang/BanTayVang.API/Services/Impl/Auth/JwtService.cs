@@ -11,10 +11,6 @@ using System.Text;
 
 namespace BanTayVang.API.Services.Impl.Auth
 {
-    /// <summary>
-    /// JWT service implementation
-    /// OWASP A07: Identification and Authentication Failures prevention
-    /// </summary>
     public class JwtService : IJwtService
     {
         private readonly JwtSettings _jwtSettings;
@@ -26,7 +22,6 @@ namespace BanTayVang.API.Services.Impl.Auth
             _jwtSettings = jwtSettings.Value ?? throw new ArgumentNullException(nameof(jwtSettings));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-            // Configure token validation parameters
             _tokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuer = _jwtSettings.ValidateIssuer,
@@ -47,14 +42,12 @@ namespace BanTayVang.API.Services.Impl.Auth
                 var tokenHandler = new JwtSecurityTokenHandler();
                 var key = Encoding.UTF8.GetBytes(_jwtSettings.SecretKey);
 
-                // Determine token expiration
                 var expirationMinutes = rememberMe 
                     ? _jwtSettings.RememberMeExpirationDays * 24 * 60 
                     : _jwtSettings.AccessTokenExpirationMinutes;
 
                 var expires = DateTime.UtcNow.AddMinutes(expirationMinutes);
 
-                // Create claims
                 var claims = new List<Claim>
                 {
                     new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -74,7 +67,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     new(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
                 };
 
-                // Create token descriptor
                 var tokenDescriptor = new SecurityTokenDescriptor
                 {
                     Subject = new ClaimsIdentity(claims),
@@ -86,7 +78,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                         SecurityAlgorithms.HmacSha256Signature)
                 };
 
-                // Generate token
                 var token = tokenHandler.CreateToken(tokenDescriptor);
                 var tokenString = tokenHandler.WriteToken(token);
 
@@ -106,7 +97,6 @@ namespace BanTayVang.API.Services.Impl.Auth
         {
             try
             {
-                // Generate cryptographically secure random bytes
                 var randomBytes = new byte[64];
                 using var rng = RandomNumberGenerator.Create();
                 rng.GetBytes(randomBytes);
@@ -129,10 +119,8 @@ namespace BanTayVang.API.Services.Impl.Auth
             {
                 var tokenHandler = new JwtSecurityTokenHandler();
                 
-                // Validate token
                 var principal = tokenHandler.ValidateToken(token, _tokenValidationParameters, out var validatedToken);
                 
-                // Ensure token is JWT and uses correct algorithm
                 if (validatedToken is not JwtSecurityToken jwtToken || 
                     !jwtToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
                 {
@@ -191,7 +179,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                 var tokenHandler = new JwtSecurityTokenHandler();
                 var key = Encoding.UTF8.GetBytes(_jwtSettings.SecretKey);
 
-                // Short-lived token for password reset (15 minutes)
                 var expires = DateTime.UtcNow.AddMinutes(15);
 
                 var claims = new List<Claim>
@@ -232,11 +219,11 @@ namespace BanTayVang.API.Services.Impl.Auth
             {
                 1 => BanTayVang.API.Models.Enums.UserRole.Admin,
 #pragma warning disable CS0618
-                2 => BanTayVang.API.Models.Enums.UserRole.Teacher,    // Obsolete
+                2 => BanTayVang.API.Models.Enums.UserRole.Teacher,
 #pragma warning restore CS0618
                 3 => BanTayVang.API.Models.Enums.UserRole.Student,
 #pragma warning disable CS0618
-                4 => BanTayVang.API.Models.Enums.UserRole.Supervisor, // Obsolete
+                4 => BanTayVang.API.Models.Enums.UserRole.Supervisor,
 #pragma warning restore CS0618
                 5 => BanTayVang.API.Models.Enums.UserRole.DeptManager,
                 6 => BanTayVang.API.Models.Enums.UserRole.ThiSinhNgoai,

@@ -40,7 +40,6 @@ export function ForgotPasswordPage() {
       setCooldown(60)
     } catch (err: any) {
       const errorObj = err as { response?: { data?: { message?: string } } }
-      // Backend luôn trả thành công để tránh lộ thông tin tài khoản, nhưng vẫn xử lý lỗi mạng/hệ thống
       setError(errorObj.response?.data?.message || 'Có lỗi xảy ra, vui lòng thử lại')
     } finally {
       setLoading(false)
@@ -89,7 +88,6 @@ export function ForgotPasswordPage() {
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault()
     setError('')
-    // TEMP: hạ yêu cầu mật khẩu xuống tối thiểu 6 ký tự để tiện demo/quay video.
     if (newPassword.length < 6) {
       setError('Mật khẩu mới phải từ 6 ký tự trở lên')
       return

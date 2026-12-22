@@ -9,7 +9,6 @@ namespace BanTayVang.API.Mappings
     {
         public MappingProfile()
         {
-            // Question mappings
             CreateMap<Question, QuestionDto>()
                 .ForMember(dest => dest.CategoryName, opt => opt.MapFrom(src => src.QuestionCategory!.CategoryName))
                 .ForMember(dest => dest.Options, opt => opt.MapFrom(src => src.QuestionOptions))
@@ -46,13 +45,11 @@ namespace BanTayVang.API.Mappings
                 .ForMember(dest => dest.IsDeleted, opt => opt.Ignore())
                 .ForMember(dest => dest.QuestionOptions, opt => opt.Ignore());
 
-            // QuestionOption mappings
             CreateMap<QuestionOption, QuestionOptionDto>();
             CreateMap<CreateQuestionOptionDto, QuestionOption>()
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.QuestionId, opt => opt.Ignore());
 
-            // ExamPaper mappings
             CreateMap<ExamPaper, ExamPaperDto>()
                 .ForMember(dest => dest.TotalQuestions, opt => opt.MapFrom(src => src.ExamPaperQuestions.Count))
                 .ForMember(dest => dest.Department, opt => opt.MapFrom(src => src.Department))
@@ -69,14 +66,12 @@ namespace BanTayVang.API.Mappings
                 .ForMember(dest => dest.TotalScore, opt => opt.Ignore())
                 .ForMember(dest => dest.LinkTruyCap, opt => opt.Ignore());
 
-            // ExamSubmission mappings
             CreateMap<ExamSubmission, ExamSubmissionDto>()
                 .ForMember(dest => dest.ExamPaperName, opt => opt.Ignore())
                 .ForMember(dest => dest.DurationMinutes, opt => opt.Ignore())
                 .ForMember(dest => dest.StartTime, opt => opt.Ignore())
                 .ForMember(dest => dest.RemainingTimeSeconds, opt => opt.Ignore());
 
-            // Exam Question mappings
             CreateMap<Question, ExamQuestionDto>()
                 .ForMember(dest => dest.Options, opt => opt.MapFrom(src => src.QuestionOptions))
                 .ForMember(dest => dest.QuestionOrder, opt => opt.Ignore())
@@ -86,7 +81,6 @@ namespace BanTayVang.API.Mappings
 
             CreateMap<QuestionOption, ExamChoiceDto>();
 
-            // Answer mappings
             CreateMap<SubmitAnswerDto, SubmissionDetail>()
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.AnswerTime, opt => opt.MapFrom(src => DateTime.UtcNow.AddHours(7)))

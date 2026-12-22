@@ -5,10 +5,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Seed Controller - For development only
-    /// Use this to reset admin password and seed initial data
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [Microsoft.AspNetCore.Authorization.Authorize(Policy = "AdminOnly")]
@@ -31,14 +27,9 @@ namespace BanTayVang.API.Controllers
             _env = env;
         }
 
-        /// <summary>
-        /// Reset admin password to admin123
-        /// Only available in Development environment
-        /// </summary>
         [HttpPost("reset-admin-password")]
         public async Task<IActionResult> ResetAdminPassword()
         {
-            // Only allow in development
             if (!_env.IsDevelopment())
             {
                 return BadRequest(new { success = false, message = "This endpoint is only available in Development environment" });
@@ -52,7 +43,6 @@ namespace BanTayVang.API.Controllers
                     return NotFound(new { success = false, message = "Admin user not found" });
                 }
 
-                // Generate new hash for "admin123"
                 var newHash = _passwordService.HashPassword("admin123");
                 
                 admin.Password = newHash;
@@ -84,10 +74,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Generate password hash for a given password
-        /// Only available in Development environment
-        /// </summary>
         [HttpGet("generate-hash/{password}")]
         public IActionResult GenerateHash(string password)
         {

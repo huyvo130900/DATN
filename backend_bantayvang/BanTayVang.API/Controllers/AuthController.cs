@@ -7,11 +7,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Authentication controller
-    /// OWASP A01: Broken Access Control prevention
-    /// OWASP A07: Identification and Authentication Failures prevention
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth")]
@@ -34,12 +29,6 @@ namespace BanTayVang.API.Controllers
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        /// <summary>
-        /// User registration
-        /// </summary>
-        /// <param name="registerDto">Registration data</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Authentication response with JWT tokens</returns>
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] RegisterDto registerDto, CancellationToken cancellationToken = default)
         {
@@ -61,18 +50,11 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// User login
-        /// </summary>
-        /// <param name="loginDto">Login credentials</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Authentication response with JWT tokens</returns>
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginDto loginDto, CancellationToken cancellationToken = default)
         {
             try
             {
-                // Add client information to DTO
                 loginDto.IpAddress = GetClientIpAddress();
                 loginDto.UserAgent = Request.Headers.UserAgent.ToString();
 
@@ -91,7 +73,7 @@ namespace BanTayVang.API.Controllers
                         method: "POST",
                         path: "/api/auth/login",
                         statusCode: 200,
-                        department: null // Department will be extracted from JWT on subsequent requests
+                        department: null
                     );
                     return Ok(result);
                 }
@@ -118,18 +100,11 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Refresh access token
-        /// </summary>
-        /// <param name="refreshTokenDto">Refresh token request</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>New authentication response</returns>
         [HttpPost("refresh")]
         public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenDto refreshTokenDto, CancellationToken cancellationToken = default)
         {
             try
             {
-                // Add client information to DTO
                 refreshTokenDto.IpAddress = GetClientIpAddress();
 
                 var result = await _authService.RefreshTokenAsync(refreshTokenDto, cancellationToken);
@@ -148,12 +123,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// User logout
-        /// </summary>
-        /// <param name="logoutDto">Logout request</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Operation result</returns>
         [HttpPost("logout")]
         [RequireAuth]
         public async Task<IActionResult> Logout([FromBody] LogoutDto logoutDto, CancellationToken cancellationToken = default)
@@ -181,12 +150,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Change password
-        /// </summary>
-        /// <param name="changePasswordDto">Change password request</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Operation result</returns>
         [HttpPost("change-password")]
         [RequireAuth]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto changePasswordDto, CancellationToken cancellationToken = default)
@@ -214,11 +177,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Validate JWT token
-        /// </summary>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Token validation result</returns>
         [HttpGet("validate")]
         public async Task<IActionResult> ValidateToken(CancellationToken cancellationToken = default)
         {
@@ -246,11 +204,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Get current user information
-        /// </summary>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Current user information</returns>
         [HttpGet("me")]
         [RequireAuth]
         public async Task<IActionResult> GetCurrentUser(CancellationToken cancellationToken = default)
@@ -278,12 +231,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Request password reset
-        /// </summary>
-        /// <param name="email">User email</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Operation result</returns>
         [HttpPost("request-reset")]
         public async Task<IActionResult> RequestPasswordReset([FromBody] string email, CancellationToken cancellationToken = default)
         {
@@ -291,7 +238,6 @@ namespace BanTayVang.API.Controllers
             {
                 var result = await _authService.RequestPasswordResetAsync(email, cancellationToken);
                 
-                // Always return success for security (don't reveal if email exists)
                 return Ok(result);
             }
             catch (Exception ex)
@@ -301,12 +247,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Reset password using reset token
-        /// </summary>
-        /// <param name="resetRequest">Password reset request</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Operation result</returns>
         [HttpPost("reset-password")]
         public async Task<IActionResult> ResetPassword([FromBody] PasswordResetRequest resetRequest, CancellationToken cancellationToken = default)
         {
@@ -328,12 +268,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Revoke all user sessions (admin only)
-        /// </summary>
-        /// <param name="userId">User ID to revoke sessions for</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Operation result</returns>
         [HttpPost("revoke-sessions/{userId}")]
         [RequireRole(Models.Enums.UserRole.Admin)]
         public async Task<IActionResult> RevokeAllUserSessions(int userId, CancellationToken cancellationToken = default)
@@ -360,17 +294,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Gửi mã OTP xác nhận tới email (dùng khi thí sinh ngoại đăng ký dự thi)
-        /// </summary>
-        // LƯU Ý: 2 endpoint send-verification-code / verify-email-code bên dưới hiện KHÔNG còn
-        // được sản phẩm dùng tới - đăng ký dự thi công khai đã bỏ bắt buộc xác thực email bằng OTP
-        // (xem ExamRegistrationService.CreateRegistrationAsync), và luồng quên mật khẩu dùng bộ
-        // endpoint riêng (request-reset / verify-reset-code / reset-password, purpose "PasswordReset").
-        // Giữ lại để bật OTP đăng ký trở lại mà không phải viết lại, nhưng cần biết:
-        // send-verification-code là endpoint KHÔNG cần đăng nhập mà gửi email thật tới địa chỉ bất
-        // kỳ - hiện chỉ có [EnableRateLimiting("auth")] của controller chặn (10 req/phút/IP ở
-        // production, 1000 ở Development). Nếu quyết định không dùng OTP đăng ký nữa thì nên xoá hẳn.
         [HttpPost("send-verification-code")]
         public async Task<IActionResult> SendVerificationCode([FromBody] SendEmailVerificationCodeDto dto, CancellationToken cancellationToken = default)
         {
@@ -393,9 +316,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Xác nhận mã OTP đã gửi tới email (đăng ký)
-        /// </summary>
         [HttpPost("verify-email-code")]
         public async Task<IActionResult> VerifyEmailCode([FromBody] VerifyEmailCodeDto dto, CancellationToken cancellationToken = default)
         {
@@ -417,9 +337,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// Xác nhận mã OTP quên mật khẩu, trả về reset token để dùng ở bước reset-password
-        /// </summary>
         [HttpPost("verify-reset-code")]
         public async Task<IActionResult> VerifyResetCode([FromBody] VerifyPasswordResetCodeDto dto, CancellationToken cancellationToken = default)
         {
@@ -443,9 +360,6 @@ namespace BanTayVang.API.Controllers
 
         #region Private Helper Methods
 
-        /// <summary>
-        /// Get current user ID from context
-        /// </summary>
         private int GetCurrentUserId()
         {
             var userId = HttpContext.Items["UserId"] as int?;
@@ -456,9 +370,6 @@ namespace BanTayVang.API.Controllers
             return userId.Value;
         }
 
-        /// <summary>
-        /// Get client IP address
-        /// </summary>
         private string GetClientIpAddress()
         {
             var forwardedFor = Request.Headers["X-Forwarded-For"].FirstOrDefault();
@@ -476,9 +387,6 @@ namespace BanTayVang.API.Controllers
             return HttpContext.Connection.RemoteIpAddress?.ToString() ?? "Unknown";
         }
 
-        /// <summary>
-        /// Extract JWT token from Authorization header
-        /// </summary>
         private string? ExtractTokenFromHeader()
         {
             var authHeader = Request.Headers.Authorization.FirstOrDefault();
@@ -493,9 +401,6 @@ namespace BanTayVang.API.Controllers
         #endregion
     }
 
-    // ===== DTOs cho tính năng OTP =====
-
-    /// <summary>DTO gửi mã OTP xác thực email</summary>
     public class SendEmailVerificationCodeDto
     {
         [Required(ErrorMessage = "Email là bắt buộc")]
@@ -503,7 +408,6 @@ namespace BanTayVang.API.Controllers
         public string Email { get; set; } = string.Empty;
     }
 
-    /// <summary>DTO xác nhận mã OTP đăng ký</summary>
     public class VerifyEmailCodeDto
     {
         [Required(ErrorMessage = "Email là bắt buộc")]
@@ -514,7 +418,6 @@ namespace BanTayVang.API.Controllers
         public string Code { get; set; } = string.Empty;
     }
 
-    /// <summary>DTO xác nhận mã OTP quên mật khẩu</summary>
     public class VerifyPasswordResetCodeDto
     {
         [Required(ErrorMessage = "Email là bắt buộc")]
@@ -525,9 +428,6 @@ namespace BanTayVang.API.Controllers
         public string Code { get; set; } = string.Empty;
     }
 
-    /// <summary>
-    /// Password reset request DTO
-    /// </summary>
     public class PasswordResetRequest
     {
         public string Token { get; set; } = string.Empty;

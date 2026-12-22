@@ -20,19 +20,11 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // Kỳ thi luyện tập (IsPracticeMode) tồn tại vĩnh viễn để học viên tự luyện - không
-                // phải kỳ thi thật, nên đề thi/bài nộp thuộc các kỳ thi này phải loại khỏi mọi
-                // thống kê chính thức bên dưới (tổng số đề, số bài nộp, điểm trung bình, hoạt động
-                // gần đây), nếu không sẽ làm sai lệch báo cáo cho ban giám đốc/quản lý khoa.
                 var practiceExamCampaignIds = await _context.ExamCampaigns
                     .Where(k => k.IsPracticeMode)
                     .Select(k => k.Id)
                     .ToListAsync();
 
-                // departmentFilter != null nghĩa là gọi cho Quản lý khoa (dashboard riêng theo
-                // khoa) - mọi truy vấn bên dưới phải thu hẹp đúng về khoa đó, cùng cách so khớp
-                // chuỗi Department dùng xuyên suốt hệ thống (DepartmentAuthHelper), để nhất quán
-                // với cách Ngân hàng câu hỏi/Kỳ thi đã lọc theo khoa cho vai trò này.
                 var examPapersQuery = _context.ExamPapers
                     .Where(d => d.ExamCampaignId == null || !practiceExamCampaignIds.Contains(d.ExamCampaignId.Value))
                     .Where(d => departmentFilter == null || d.Department == departmentFilter);
@@ -69,7 +61,6 @@ namespace BanTayVang.API.Services.Impl
                         Total = g.Count(),
                         InProgress = g.Count(b => b.Status == "InProgress"),
                         Completed = g.Count(b => b.Status == "Completed"),
-                        // AVG tính thẳng trong SQL; trả về null khi không có bài nào đã chấm
                         AverageScore = g
                             .Where(b => b.Status == "Completed" && b.TotalScore != null)
                             .Average(b => (double?)b.TotalScore)
@@ -78,8 +69,6 @@ namespace BanTayVang.API.Services.Impl
 
                 var dashboard = new DashboardDto
                 {
-                    // FirstOrDefaultAsync trả null khi bảng không có dòng nào khớp filter -
-                    // khi đó mọi số đếm là 0.
                     TotalUsers = userStats?.Total ?? 0,
                     ActiveUsers = userStats?.Active ?? 0,
                     TotalQuestions = await _context.Questions.CountAsync(c => c.IsDeleted != true && (departmentFilter == null || c.Department == departmentFilter)),
@@ -92,7 +81,6 @@ namespace BanTayVang.API.Services.Impl
                     AverageScore = submissionStats?.AverageScore ?? 0
                 };
 
-                // Recent activities (last 10 completed exams)
                 var recentExams = await _context.ExamSubmissions
                     .AsNoTracking()
                     .IgnoreQueryFilters()
@@ -145,7 +133,6 @@ namespace BanTayVang.API.Services.Impl
                     .Where(b => b.ExamCampaignId == examCampaignId)
                     .ToListAsync();
 
-                // Group by participant to get unique candidate attempts
                 var latestSubmissions = submissions
                     .Where(b => b.UserId != null)
                     .GroupBy(b => b.UserId!.Value)
@@ -158,7 +145,6 @@ namespace BanTayVang.API.Services.Impl
                     .Select(g => g.OrderByDescending(b => b.Id).First())
                     .ToList();
 
-                // Normalize scores to a 10-point scale based on correct answers and total questions
                 var scores = latestCompletedSubmissions
                     .Where(b => b.TotalScore.HasValue)
                     .Select(b => (double)b.TotalScore.GetValueOrDefault())
@@ -201,7 +187,6 @@ namespace BanTayVang.API.Services.Impl
                     PassRate = latestCompletedSubmissions.Any() ? (double)passCount / latestCompletedSubmissions.Count * 100 : 0
                 };
 
-                // Score distribution
                 var ranges = new[] { (0, 2), (2, 4), (4, 6), (6, 8), (8, 10) };
                 stats.ScoreDistribution = ranges.Select(r => new ScoreDistributionDto
                 {
@@ -291,8 +276,6 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // Loại bài nộp thuộc kỳ thi luyện tập (IsPracticeMode) khỏi bảng xếp hạng - đây
-                // không phải kết quả thi thật.
                 var performers = await _context.ExamSubmissions
                     .AsNoTracking()
                     .IgnoreQueryFilters()

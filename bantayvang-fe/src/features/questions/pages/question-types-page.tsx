@@ -27,7 +27,6 @@ export function QuestionTypesPage() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
 
-  // Modal Form State
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [editing, setEditing] = useState<LoaicauhoiDto | null>(null)
@@ -130,7 +129,6 @@ export function QuestionTypesPage() {
     }
   }
 
-  // Local client side filtering for search
   const filteredTypes = types.filter(
     (t) =>
       t.categoryName?.toLowerCase().includes(search.toLowerCase()) ||
@@ -160,8 +158,6 @@ export function QuestionTypesPage() {
         }
       />
 
-
-      {/* Search Bar */}
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -174,7 +170,6 @@ export function QuestionTypesPage() {
         </div>
       </div>
 
-      {/* Table */}
       {loading ? (
         <div className="space-y-2 rounded-xl border border-border overflow-hidden p-2">
           {[1, 2, 3].map((i) => (
@@ -230,7 +225,6 @@ export function QuestionTypesPage() {
         </TableContainer>
       )}
 
-      {/* Modal Form Overlay */}
       <Dialog open={showForm} onOpenChange={(o) => { if (!submitting) setShowForm(o) }}>
         <DialogContent className="max-w-md">
             <DialogTitle className="text-lg font-bold text-foreground">

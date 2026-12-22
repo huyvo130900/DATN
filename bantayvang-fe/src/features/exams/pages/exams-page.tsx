@@ -38,7 +38,6 @@ export function ExamsPage() {
   const [previewExam, setPreviewExam] = useState<ExamPaperDto | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
-  // Admin: filter theo khoa (null = tất cả)
   const [khoaFilter, setKhoaFilter] = useState<string | null>(null)
   const [kyThiList, setKyThiList] = useState<{ id: number; tenKyThiText: string }[]>([])
   const [defaultKyThiId, setDefaultKyThiId] = useState<number | undefined>(() => {
@@ -59,7 +58,6 @@ export function ExamsPage() {
           setKyThiList(list)
         }
       } catch {
-        // silent
       }
     }
     loadKyThis()
@@ -175,26 +173,21 @@ export function ExamsPage() {
     }
   }
 
-  // Lấy danh sách khoa duy nhất từ dữ liệu thực tế
   const khoaList = Array.from(
     new Set(exams.map((e) => e.department).filter(Boolean) as string[])
   ).sort()
-  // Có đề thi chưa gán khoa không?
   const hasUnassigned = exams.some(e => !e.department)
 
-  // Scope đề thi theo role
   const scopedExams = isDeptManager && myKhoa
     ? exams.filter((e) => e.department === myKhoa)
     : exams
 
-  // Filter theo khoa (chỉ admin dùng)
   const khoaFilteredExams = isAdmin && khoaFilter
     ? khoaFilter === '__unassigned__'
       ? scopedExams.filter((e) => !e.department)
       : scopedExams.filter((e) => e.department === khoaFilter)
     : scopedExams
 
-  // Filter theo tên/mã + trạng thái
   const filtered = khoaFilteredExams.filter((e) => {
     const matchSearch =
       !search ||
@@ -250,7 +243,6 @@ export function ExamsPage() {
         }
       />
 
-      {/* ===== ADMIN: Tab lọc theo Khoa ===== */}
       {isAdmin && khoaList.length > 0 && (
         <PillGroup className="mb-4">
           <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -273,7 +265,6 @@ export function ExamsPage() {
         </PillGroup>
       )}
 
-      {/* Search + Status filter */}
       <div className="flex flex-wrap gap-3 mb-4">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -297,7 +288,6 @@ export function ExamsPage() {
         </Select>
       </div>
 
-      {/* Stats summary */}
       {!isLoading && khoaFilteredExams.length > 0 && (
         <div className="flex gap-4 mb-4 text-sm text-muted-foreground">
           <span>{khoaFilteredExams.length} đề thi</span>

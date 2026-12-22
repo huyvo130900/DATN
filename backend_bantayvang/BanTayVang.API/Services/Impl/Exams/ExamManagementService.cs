@@ -10,9 +10,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Services.Impl.Exams
 {
-    /// <summary>
-    /// Exam management service - hỗ trợ tạo đề thi với random câu hỏi theo khoa/phòng
-    /// </summary>
     public class ExamManagementService : IExamManagementService
     {
         private readonly IExamPaperRepository _examPaperRepository;
@@ -62,7 +59,7 @@ namespace BanTayVang.API.Services.Impl.Exams
                         }
                         else 
                         {
-                            createDto.DurationMinutes = 60; // Default if not specified
+                            createDto.DurationMinutes = 60;
                         }
                     }
                 }
@@ -103,7 +100,6 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                     var savedExamPaper = await _examPaperRepository.AddAsync(examPaper);
 
-                    // Xác định danh sách câu hỏi
                     List<int> questionIds = new();
 
                     if (createDto.QuestionIds != null && createDto.QuestionIds.Any())
@@ -112,16 +108,12 @@ namespace BanTayVang.API.Services.Impl.Exams
                     }
                     else if (!string.IsNullOrWhiteSpace(createDto.Department))
                     {
-                        // Lấy TẤT CẢ câu hỏi của khoa từ ngân hàng
                         var allQuestionsRaw = await _questionRepository.GetByKhoaPhongAsync(createDto.Department);
                         var allQuestions = allQuestionsRaw
                             .GroupBy(q => q.Content?.Trim().ToLower() ?? "")
                             .Select(g => g.First())
                             .ToList();
 
-                        // Lưu metadata: Department vào đề thi
-                        // Câu hỏi sẽ KHÔNG lưu vào ExamPaperQuestion ngay - sẽ random khi thi sinh bắt đầu thi
-                        // Thay vào đó ta lưu tất cả câu hỏi của khoa vào pool
                         var random = new Random();
                         var selectedQuestions = examCampaign != null && examCampaign.TotalQuestions.HasValue && examCampaign.TotalQuestions.Value < allQuestions.Count
                             ? allQuestions.OrderBy(_ => random.Next()).Take(examCampaign.TotalQuestions.Value).ToList()
@@ -129,7 +121,6 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                         questionIds = selectedQuestions.Select(q => q.Id).ToList();
 
-                        // Lưu config vào ChecksumData
                         savedExamPaper.ChecksumData = $"KHOA:{createDto.Department}|SO_CAU:{(examCampaign != null && examCampaign.TotalQuestions.HasValue ? examCampaign.TotalQuestions.Value : allQuestions.Count)}|POOL:{allQuestions.Count}";
                         savedExamPaper.TotalScore = questionIds.Count;
                     }
@@ -153,7 +144,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         await _examPaperRepository.UpdateAsync(savedExamPaper);
                     }
 
-                    // Validate: MinPassQuestions cannot exceed total questions
                     if (createDto.MinPassQuestions.HasValue && createDto.MinPassQuestions.Value > questionIds.Count)
                     {
                         await transaction.RollbackAsync(cancellationToken);

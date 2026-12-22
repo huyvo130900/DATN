@@ -6,20 +6,6 @@ using System.Text.Json;
 
 namespace BanTayVang.API.Services.Impl
 {
-    /// <summary>
-    /// Tich hop voi Google Gemini API de cham diem cau tu luan tu dong.
-    ///
-    /// QUAN TRONG ve hop dong loi (contract):
-    /// - Neu thi sinh bo trong cau tra loi (khong phai loi he thong) -> tra ve (0, "...") binh thuong,
-    ///   vi day la mot ket qua cham hop le.
-    /// - Neu co LOI THAT SU khi goi AI (sai model, sai API key, het quota, timeout, bi safety filter
-    ///   chan, parse response that bai...) -> NEM EXCEPTION thay vi tra ve (0, "loi...").
-    ///   Ly do: neu tra ve (0, message) nhu truoc day, AiGradingWorker se hieu nham day la
-    ///   "AI da cham xong voi diem 0" roi luu ScoreObtained = 0 lam diem CHINH THUC cua thi sinh va
-    ///   danh dau AiGradingStatus = "Done" - trong khi thuc chat AI chua he cham duoc cau nay.
-    ///   Nem exception giup AiGradingWorker danh dau dung AiGradingStatus = "Error" va KHONG dong
-    ///   ScoreObtained, de giao vien biet can cham tay thay vi bi mat tich diem 0 sai.
-    /// </summary>
     public class GeminiAIGradingService : IAIGradingService
     {
         private readonly HttpClient _httpClient;
@@ -52,7 +38,6 @@ namespace BanTayVang.API.Services.Impl
                 throw new InvalidOperationException("AI Grading chua duoc cau hinh ApiKey trong appsettings.json (AiGrading:ApiKey)");
             }
 
-            // Bai lam trong that su -> day la KET QUA CHAM HOP LE (khong phai loi he thong)
             if (string.IsNullOrWhiteSpace(essayAnswer) && string.IsNullOrWhiteSpace(essayImageUrl))
                 return (0, "Thi sinh bo trong cau tra loi");
 
@@ -68,7 +53,6 @@ namespace BanTayVang.API.Services.Impl
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
-                    // Bi huy that su tu ben ngoai (vd: app dang shutdown) - khong retry, khong nuot loi
                     throw;
                 }
                 catch (Exception ex)
@@ -82,9 +66,6 @@ namespace BanTayVang.API.Services.Impl
                 }
             }
 
-            // Het so lan retry ma van loi -> LOI HE THONG THAT SU.
-            // KHONG tra ve (0, "...") nua - nem exception de Worker danh dau AiGradingStatus = "Error"
-            // va KHONG gan ScoreObtained, tranh cham nham 0 diem cho thi sinh.
             _logger.LogError(lastError, "Gemini API loi sau {MaxRetries} lan thu, danh dau AiGradingStatus=Error", _settings.MaxRetries);
             throw new InvalidOperationException(
                 $"Goi Gemini API that bai sau {_settings.MaxRetries} lan thu: {lastError?.Message}", lastError);
@@ -100,7 +81,6 @@ namespace BanTayVang.API.Services.Impl
             {
                 try
                 {
-                    // Lấy đường dẫn file local từ URL (VD: http://localhost:5037/uploads/essays/abc.jpg -> /uploads/essays/abc.jpg)
                     var uri = new Uri(imageUrl);
                     var relativePath = uri.AbsolutePath.TrimStart('/');
                     var filePath = Path.Combine(_env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"), relativePath);
@@ -136,12 +116,10 @@ namespace BanTayVang.API.Services.Impl
                 }
                 catch (Exception ex)
                 {
-                    // Loi doc file anh khong nen chan toan bo qua trinh cham - van cham dua tren text
                     _logger.LogWarning(ex, "Loi khi doc file anh gui cho AI: {ImageUrl}", imageUrl);
                 }
             }
 
-            // JSON Schema buoc AI tra ve dung dinh dang
             var requestBody = new
             {
                 contents = new[]
@@ -164,7 +142,7 @@ namespace BanTayVang.API.Services.Impl
                         },
                         required = new[] { "score", "comment" }
                     },
-                    temperature = 0.1  // Thap de dam bao ket qua nhat quan
+                    temperature = 0.1
                 }
             };
 
@@ -192,15 +170,10 @@ namespace BanTayVang.API.Services.Impl
 
         private (double Score, string Comment) ParseGeminiResponse(string responseBody)
         {
-            // Khong con bat exception o day nua - de loi parse (vd bi safety filter chan noi dung,
-            // response rong, sai cau truc...) nem len tren va duoc GradeEssayAsync coi la 1 lan
-            // goi that bai (se retry, roi cuoi cung nem InvalidOperationException that su neu het retry).
             using var doc = JsonDocument.Parse(responseBody);
 
             if (!doc.RootElement.TryGetProperty("candidates", out var candidatesProp) || candidatesProp.GetArrayLength() == 0)
             {
-                // Truong hop thuong gap: Gemini tu choi tra loi do safety filter (vd noi dung/hinh anh y te
-                // bi flag nham) -> khong co candidates. Day la loi that su, khong phai diem 0 hop le.
                 throw new InvalidOperationException(
                     $"Gemini khong tra ve candidates (co the bi safety filter chan). Response: {Truncate(responseBody, 300)}");
             }
@@ -222,14 +195,12 @@ namespace BanTayVang.API.Services.Impl
             if (inner.RootElement.TryGetProperty("comment", out var commentProp))
                 comment = commentProp.GetString() ?? "Khong co nhan xet";
 
-            // Validate score: chi chap nhan 0, 0.5, hoac 1
             if (score != 0 && score != 0.5 && score != 1)
             {
                 _logger.LogWarning("AI tra ve score khong hop le: {Score}, fallback ve 0", score);
                 score = 0;
             }
 
-            // Gioi han do dai comment
             if (comment.Length > 150)
                 comment = comment[..150];
 

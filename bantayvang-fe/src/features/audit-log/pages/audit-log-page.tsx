@@ -30,11 +30,6 @@ export function AuditLogPage() {
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null)
-  // BUG FIX: "Có lỗi (4xx, 5xx)" used to call setActionFilter('ERROR'), which the backend matches
-  // against ActionType (e.g. "POST /api/auth/login") via a Contains() - the literal string "ERROR"
-  // never appears there, so the button always returned an empty/unfiltered result. There's no
-  // server-side status-code filter to send instead, so filter client-side on the already-fetched
-  // page (same statusCode field the stats widget below already uses).
   const [errorsOnly, setErrorsOnly] = useState(false)
 
   const loadLogs = useCallback(async (pg = page) => {
@@ -54,7 +49,6 @@ export function AuditLogPage() {
         setTotalPages(res.data.totalPages || 1)
       }
     } catch {
-      // fallback to recent
       try {
         const res2 = await auditLogApi.getRecent(500)
         if (res2.data.success && res2.data.data) {
@@ -62,7 +56,7 @@ export function AuditLogPage() {
           setTotal(res2.data.data.length)
           setTotalPages(Math.ceil(res2.data.data.length / PAGE_SIZE))
         }
-      } catch { /* silent */ }
+      } catch { }
     } finally {
       setIsLoading(false)
     }
@@ -76,7 +70,6 @@ export function AuditLogPage() {
     setPage(1); setTimeout(() => loadLogs(1), 50)
   }
 
-  // Quick filters
   const applyQuickFilter = (type: 'error' | 'login' | 'today') => {
     handleClear()
     setTimeout(() => {
@@ -116,7 +109,6 @@ export function AuditLogPage() {
     URL.revokeObjectURL(url)
   }
 
-  // Calculate quick stats from current page logs
   const stats = useMemo(() => {
     const errors = logs.filter(l => (l.statusCode || 0) >= 400).length
     const logins = logs.filter(l => l.path?.toLowerCase().includes('/auth/login')).length
@@ -143,7 +135,6 @@ export function AuditLogPage() {
         }
       />
 
-      {/* Dashboard Widgets */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-5 flex flex-row items-center gap-4">
           <div className="p-3 bg-info/10 text-info rounded-xl">
@@ -174,7 +165,6 @@ export function AuditLogPage() {
         </Card>
       </div>
 
-      {/* Smart Filters */}
       <Card className="p-5 space-y-4">
         <div className="flex flex-wrap gap-2 mb-2">
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-2 self-center">Lọc nhanh:</span>
@@ -225,7 +215,6 @@ export function AuditLogPage() {
         </div>
       </Card>
 
-      {/* Modern List View */}
       <Card className="p-0 overflow-hidden flex flex-col">
         <div className="px-5 py-3 border-b border-border bg-muted/40 flex justify-between items-center">
           <h2 className="font-semibold text-foreground/90 text-sm">Danh sách Sự kiện</h2>
@@ -236,11 +225,6 @@ export function AuditLogPage() {
 
         {errorsOnly && (
           <div className="px-4 py-2 bg-warning/10 border-b border-warning/30 text-xs text-warning-text flex items-center justify-between gap-2">
-            {/* BUG FIX: errorsOnly only filters the 50 logs already fetched for the CURRENT page -
-                pagination (page/totalPages, Next/Prev) still reflects the server's unfiltered
-                total, so an admin could see "0 kết quả, Trang 1/40" and wrongly conclude there are
-                no errors at all, when errors may simply be on other pages. Make the limitation
-                explicit instead of implying this is a full search across all logs. */}
             <span>Chỉ lọc trong {logs.length} bản ghi của trang hiện tại (Trang {page}/{totalPages}) - không phải toàn bộ nhật ký.</span>
             <button type="button" className="underline shrink-0" onClick={() => setErrorsOnly(false)}>Bỏ lọc</button>
           </div>
@@ -268,12 +252,10 @@ export function AuditLogPage() {
                   className={`group flex items-center p-4 hover:bg-info/5 transition-colors cursor-pointer ${selectedLog?.id === log.id ? 'bg-info/10' : ''}`}
                   onClick={() => setSelectedLog(log)}
                 >
-                  {/* Icon */}
                   <div className={`p-2.5 rounded-xl mr-4 shrink-0 transition-transform group-hover:scale-105 ${trans.color} ${hasError ? 'ring-2 ring-destructive/30 ring-offset-1' : ''}`}>
                     <Icon className="h-5 w-5" />
                   </div>
 
-                  {/* Main Info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <h4 className={`text-sm font-bold truncate ${hasError ? 'text-destructive' : 'text-foreground'}`}>
@@ -306,7 +288,6 @@ export function AuditLogPage() {
                     </div>
                   </div>
 
-                  {/* Timestamp */}
                   <div className="text-right ml-4 shrink-0">
                     <div className="text-xs font-semibold text-foreground/80 mb-0.5">
                       {log.timestamp ? formatDate(log.timestamp).split(' ')[1] : '—'}
@@ -321,7 +302,6 @@ export function AuditLogPage() {
           )}
         </div>
 
-        {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-border">
             <span className="text-sm font-medium text-muted-foreground">Trang <span className="text-foreground">{page}</span> / {totalPages}</span>
@@ -337,16 +317,13 @@ export function AuditLogPage() {
         )}
       </Card>
 
-      {/* Slide-over Detail Panel */}
       {selectedLog && (
         <>
-          {/* Overlay */}
           <div 
             className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 transition-opacity" 
             onClick={() => setSelectedLog(null)} 
           />
           
-          {/* Panel */}
           <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-card shadow-2xl border-l border-border transform transition-transform animate-in slide-in-from-right duration-300 flex flex-col">
             <div className="flex items-center justify-between p-5 border-b border-border bg-muted/40">
               <div className="flex items-center gap-3">
@@ -366,7 +343,6 @@ export function AuditLogPage() {
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               
-              {/* Meta info */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5"/> Ngày thực hiện</p>
@@ -390,7 +366,6 @@ export function AuditLogPage() {
 
               <div className="h-px bg-border" />
 
-              {/* Request info */}
               <div className="space-y-4">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Globe className="h-4 w-4 text-muted-foreground" /> Thông tin Request
@@ -421,7 +396,6 @@ export function AuditLogPage() {
 
               <div className="h-px bg-border" />
 
-              {/* Payload / Details */}
               <div className="space-y-3">
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <FileText className="h-4 w-4 text-muted-foreground" /> Chi tiết Ghi chú / Dữ liệu

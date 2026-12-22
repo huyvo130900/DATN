@@ -14,7 +14,6 @@ export function ExamResultPage() {
   const [loading, setLoading] = useState(true)
   const [showAnswers, setShowAnswers] = useState(false)
 
-  // Forced termination reason passed from exam-taking-page
   const forcedReason = (location.state as Record<string, unknown> | null)?.forcedReason as string | undefined
 
   useEffect(() => {
@@ -29,7 +28,6 @@ export function ExamResultPage() {
         setResult(response.data.data)
       }
     } catch {
-      // silent
     } finally {
       setLoading(false)
     }
@@ -72,7 +70,6 @@ export function ExamResultPage() {
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 py-4 sm:py-10 px-4">
       <div className="max-w-xl mx-auto space-y-4 sm:space-y-5">
 
-        {/* Timeout banner */}
         {isTimeout && (
           <div className="bg-amber-500 text-white rounded-2xl p-4 flex items-center gap-3">
             <Clock className="h-6 w-6 shrink-0" />
@@ -83,7 +80,6 @@ export function ExamResultPage() {
           </div>
         )}
 
-        {/* Forced termination banner */}
         {isCheating && (
           <div className="bg-red-600 text-white rounded-2xl p-4 flex items-center gap-3">
             <AlertTriangle className="h-6 w-6 shrink-0" />
@@ -94,9 +90,7 @@ export function ExamResultPage() {
           </div>
         )}
 
-        {/* Result card */}
         <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-          {/* Header band */}
           <div className={`p-4 sm:p-6 text-center ${isCheating ? 'bg-red-600' : !isResultPublished ? 'bg-gray-500' : 'bg-primary'}`}>
             {isCheating ? (
               <XCircle className="h-12 w-12 sm:h-16 sm:w-16 text-white mx-auto mb-2" />
@@ -111,7 +105,6 @@ export function ExamResultPage() {
             <p className="text-white/80 text-xs sm:text-sm mt-1">{result.examPaperName || 'Bài thi'}</p>
           </div>
 
-          {/* Score — chỉ hiển thị nếu isResultPublished = true */}
           <div className="p-4 sm:p-6">
             {!isResultPublished ? (
               <div className="flex flex-col items-center gap-3 py-6 text-gray-400">
@@ -121,7 +114,6 @@ export function ExamResultPage() {
               </div>
             ) : (
               <>
-                {/* Score display */}
                 <div className="flex items-center justify-center mb-6">
                   <div className="relative h-36 w-36">
                     <svg className="h-36 w-36 -rotate-90" viewBox="0 0 120 120">
@@ -224,7 +216,6 @@ export function ExamResultPage() {
           </div>
         </div>
 
-        {/* Answer review — only when isResultPublished */}
         {isResultPublished && result.answers && result.answers.length > 0 && (
           <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
             <button
@@ -265,14 +256,11 @@ export function ExamResultPage() {
           </div>
         )}
 
-        {/* Actions */}
         <div className="space-y-3">
           <Button
             className="w-full"
             variant="outline"
             onClick={() => {
-              // Go back to previous page (dashboard or wherever they came from)
-              // If there's history, go back; otherwise go to dashboard
               if (window.history.length > 1) {
                 navigate(-1)
               } else {

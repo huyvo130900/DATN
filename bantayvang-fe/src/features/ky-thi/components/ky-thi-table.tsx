@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 interface KyThiTableProps {
   examCampaigns: ExamCampaignDto[]
   isLoading: boolean
-  showKhoa?: boolean   // Admin bật để thấy cột Khoa/Đơn vị
+  showKhoa?: boolean
   onView: (examCampaign: ExamCampaignDto) => void
   onEdit: (examCampaign: ExamCampaignDto) => void
   onDelete: (examCampaign: ExamCampaignDto) => void
@@ -116,7 +116,6 @@ export function KyThiTable({ examCampaigns, isLoading, showKhoa = false, onView,
                 {k.isPracticeMode && (
                   <Badge variant="default" className="text-[10px] mt-0.5 ml-1">Luyện tập</Badge>
                 )}
-                {/* Chỉ hiện tên khoa dưới tên khi KHÔNG hiện cột Khoa riêng */}
                 {!showKhoa && k.departmentNames.length > 0 && (
                   <p className="text-xs text-muted-foreground mt-0.5">{k.departmentNames.join(', ')}</p>
                 )}

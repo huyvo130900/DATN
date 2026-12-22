@@ -18,7 +18,7 @@ import { formatDate, cn } from '@/lib/utils'
 interface ExamTableProps {
   exams: ExamPaperDto[]
   isLoading: boolean
-  showKhoa?: boolean   // Admin bật lên để thấy cột Khoa
+  showKhoa?: boolean
   onViewAssignments?: (exam: ExamPaperDto) => void
   onEdit?: (exam: ExamPaperDto) => void
   onDelete?: (exam: ExamPaperDto) => void

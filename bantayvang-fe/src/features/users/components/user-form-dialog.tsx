@@ -48,13 +48,11 @@ export function UserFormDialog({ open, user, onClose, onSubmit, isLoading }: Use
   const watchedDeptManagerDeptId = useWatch({ control: form.control, name: 'deptManagerDeptId' })
 
   useEffect(() => {
-    // Load departments for DeptManager assignment
     departmentApi.getAll({ status: true, pageSize: 100 })
       .then(res => setDepartments(res.data?.data || []))
       .catch(() => setDepartments([]))
   }, [])
 
-  // Close dropdown on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -264,7 +262,6 @@ export function UserFormDialog({ open, user, onClose, onSubmit, isLoading }: Use
             </Field>
           </div>
 
-          {/* Chọn Khoa khi role = DeptManager */}
           {isDeptManager && (
             <Field label="Khoa quản lý *" error={form.formState.errors.deptManagerDeptId?.message}>
               <Select

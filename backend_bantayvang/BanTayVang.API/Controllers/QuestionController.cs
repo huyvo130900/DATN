@@ -31,14 +31,10 @@ namespace BanTayVang.API.Controllers
             _wordImportService = wordImportService;
         }
 
-        /// <summary>
-        /// GET /api/Question — Admin thấy tất cả, DeptManager chỉ thấy câu hỏi của khoa mình
-        /// </summary>
         [HttpGet]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<PagedResultDto<QuestionDto>>>> GetQuestions([FromQuery] QuestionFilterDto filter)
         {
-            // DeptManager: auto-scope to their Department
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
@@ -70,7 +66,6 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<QuestionDto>>> CreateQuestion([FromBody] CreateQuestionDto dto)
         {
-            // DeptManager: auto-assign Department
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
@@ -111,7 +106,6 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<QuestionDto>>> UpdateQuestion(int id, [FromBody] UpdateQuestionDto dto)
         {
-            // DeptManager: check ownership
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 var existing = await _questionService.GetQuestionByIdAsync(id);
@@ -135,7 +129,6 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto>> DeleteQuestion(int id)
         {
-            // DeptManager: check ownership
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 var existing = await _questionService.GetQuestionByIdAsync(id);
@@ -149,14 +142,9 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// POST /api/Question/preview-excel
-        /// Parse file Excel và trả về danh sách câu hỏi để FE xem trước và chỉnh sửa
-        /// trước khi import thật.
-        /// </summary>
         [HttpPost("preview-excel")]
         [Authorize(Policy = "ManagementOnly")]
-        [RequestSizeLimit(20_971_520)] // 20MB
+        [RequestSizeLimit(20_971_520)]
         public async Task<ActionResult<BaseResponseDto<List<QuestionDto>>>> PreviewExcel(
             IFormFile file,
             [FromForm] string department,
@@ -184,7 +172,7 @@ namespace BanTayVang.API.Controllers
 
         [HttpPost("import")]
         [Authorize(Policy = "ManagementOnly")]
-        [RequestSizeLimit(20_971_520)] // 20MB - see rationale on PreviewExcel above
+        [RequestSizeLimit(20_971_520)]
         public async Task<ActionResult<BaseResponseDto<List<QuestionDto>>>> ImportQuestions(
             IFormFile file,
             [FromForm] string department,
@@ -197,8 +185,6 @@ namespace BanTayVang.API.Controllers
 
             var userId = DepartmentAuthHelper.GetUserId(User) ?? 0;
 
-            // Bảo mật: Nếu là DeptManager, bắt buộc gán vào khoa của họ (không cho phép chọn khoa khác)
-            // Nếu department từ frontend là "Không thuộc ngân hàng", giữ nguyên để cho phép import câu hỏi tạm cho đề thi.
             string selectedKhoa = department;
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
@@ -230,10 +216,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// GET /api/Question/import-template?questionCategoryId={id}
-        /// Trả về file Excel template đúng theo loại câu hỏi trắc nghiệm hay tự luận
-        /// </summary>
         [HttpGet("import-template")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> DownloadImportTemplate(
@@ -258,14 +240,9 @@ namespace BanTayVang.API.Controllers
                 fileName);
         }
 
-        /// <summary>
-        /// POST /api/Question/import-word
-        /// Import câu hỏi trắc nghiệm từ file Word (.docx) theo chuẩn Azota.
-        /// Đáp án đúng được nhận diện bằng cách Bôi đậm (Bold) hoặc Gạch chân (Underline) ký tự A, B, C, D.
-        /// </summary>
         [HttpPost("import-word")]
         [Authorize(Policy = "ManagementOnly")]
-        [RequestSizeLimit(20_971_520)] // 20MB - see rationale on PreviewExcel above
+        [RequestSizeLimit(20_971_520)]
         public async Task<ActionResult<BaseResponseDto<List<QuestionDto>>>> ImportQuestionsFromWord(
             IFormFile file,
             [FromForm] string department,
@@ -276,7 +253,6 @@ namespace BanTayVang.API.Controllers
 
             var userId = DepartmentAuthHelper.GetUserId(User) ?? 0;
 
-            // Bảo mật: DeptManager chỉ được import vào khoa của họ
             string selectedKhoa = department;
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
@@ -293,14 +269,9 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// POST /api/Question/preview-word
-        /// Parse file Word và trả về danh sách câu hỏi để FE xem trước và chỉnh sửa
-        /// trước khi import thật (Bước 1 trong 2-bước import).
-        /// </summary>
         [HttpPost("preview-word")]
         [Authorize(Policy = "ManagementOnly")]
-        [RequestSizeLimit(20_971_520)] // 20MB - see rationale on PreviewExcel above
+        [RequestSizeLimit(20_971_520)]
         public async Task<ActionResult<BaseResponseDto<List<QuestionDto>>>> PreviewWord(
             IFormFile file,
             [FromForm] string department,
@@ -322,7 +293,6 @@ namespace BanTayVang.API.Controllers
             if (string.IsNullOrWhiteSpace(selectedKhoa))
                 return BadRequest(BaseResponseDto<List<QuestionDto>>.FailureResult("Vui lòng chọn Khoa/Phòng"));
 
-            // Dùng lại WordImportService nhưng KHÔNG lưu vào DB — chỉ parse
             var errors = new List<string>();
             var questions = await _wordImportService.ParseAndValidateAsync(file, userId, selectedKhoa, questionCategoryId, errors);
 
@@ -345,10 +315,6 @@ namespace BanTayVang.API.Controllers
                 errors.Count > 0 ? $"Xem trước xong ({errors.Count} lỗi)" : "Xem trước thành công"));
         }
 
-        /// <summary>
-        /// POST /api/Question/import-from-preview
-        /// Nhận danh sách câu hỏi từ FE (đã chỉnh sửa) và lưu vào DB.
-        /// </summary>
         [HttpPost("import-from-preview")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto>> ImportFromPreview(
@@ -394,11 +360,6 @@ namespace BanTayVang.API.Controllers
             return Ok(BaseResponseDto.SuccessResult($"Đã import thành công {saved} câu hỏi vào ngân hàng."));
         }
 
-
-        /// <summary>
-        /// GET /api/Question/import-word-template
-        /// Tải xuống file Word mẫu (.docx) để hướng dẫn người dùng soạn câu hỏi đúng cú pháp.
-        /// </summary>
         [HttpGet("import-word-template")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> DownloadWordTemplate()

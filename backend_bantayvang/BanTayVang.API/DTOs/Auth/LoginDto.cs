@@ -2,10 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BanTayVang.API.DTOs.Auth
 {
-    /// <summary>
-    /// DTO for user login request
-    /// OWASP A03: Input validation to prevent injection attacks
-    /// </summary>
     public class LoginDto
     {
         [Required(ErrorMessage = "Mã nhân viên không được để trống")]
@@ -17,19 +13,10 @@ namespace BanTayVang.API.DTOs.Auth
         [StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu phải từ 6-100 ký tự")]
         public string Password { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Remember me option for extended session
-        /// </summary>
         public bool RememberMe { get; set; } = false;
 
-        /// <summary>
-        /// Client IP address for security logging
-        /// </summary>
         public string? IpAddress { get; set; }
 
-        /// <summary>
-        /// User agent for security tracking
-        /// </summary>
         public string? UserAgent { get; set; }
     }
 }

@@ -2,23 +2,14 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BanTayVang.API.DTOs.Auth
 {
-    /// <summary>
-    /// DTO for refresh token request
-    /// </summary>
     public class RefreshTokenDto
     {
         [Required(ErrorMessage = "Refresh token không được để trống")]
         public string RefreshToken { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Client IP address for security validation
-        /// </summary>
         public string? IpAddress { get; set; }
     }
 
-    /// <summary>
-    /// DTO for change password request
-    /// </summary>
     public class ChangePasswordDto
     {
         [Required(ErrorMessage = "Mật khẩu hiện tại không được để trống")]

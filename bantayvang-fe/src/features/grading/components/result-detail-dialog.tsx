@@ -25,7 +25,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
       loadDetail(examSubmissionId)
       setFilter('all')
     }
-     
   }, [open, examSubmissionId])
 
   async function loadDetail(id: number) {
@@ -36,7 +35,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
         setDetail(response.data.data)
       }
     } catch {
-      // handle error
     } finally {
       setLoading(false)
     }
@@ -48,11 +46,9 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
     try {
       const response = await gradingApi.manualGrade({ submissionDetailId, score, comment })
       if (response.data.success) {
-        // Reload detail để cập nhật điểm mới
         await loadDetail(examSubmissionId)
       }
     } catch {
-      // silent
     } finally {
       setGradingId(null)
     }
@@ -60,7 +56,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
 
   if (!open) return null
 
-  // Kiểm tra xem bài thi có câu tự luận chưa chấm không
   const hasUngradedEssay = detail?.answers?.some(
     a => (a.questionCategory === 'Tự luận' || a.questionCategory === 'TuLuan' || a.questionCategory === 'TL') && a.scoreObtained == null
   ) ?? false
@@ -81,7 +76,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
           <div className="p-8 text-center text-gray-500">Đang tải...</div>
         ) : detail ? (
           <div className="p-4 space-y-4">
-            {/* Summary */}
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="p-3 bg-green-50 rounded-lg">
                 <p className="text-2xl font-bold text-green-700">
@@ -118,7 +112,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
               </div>
             )}
 
-            {/* Thông báo câu tự luận chưa chấm */}
             {hasUngradedEssay && isAdmin && (
               <div className="flex items-center gap-2 bg-yellow-50 border border-yellow-300 text-yellow-800 rounded-lg px-3 py-2 text-sm">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -126,7 +119,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
               </div>
             )}
 
-            {/* Metadata (Warnings / Attempt details) */}
             <div className="flex flex-wrap gap-4 text-sm justify-between px-1 bg-gray-50/50 p-2.5 rounded-lg border">
               <div className="text-sm">
                 Lần thi: <span className="font-semibold text-gray-800">{detail.attemptCount ?? 1}</span>
@@ -147,9 +139,7 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
               )}
             </div>
 
-            {/* Answers */}
             {detail.answers && detail.answers.length > 0 && (() => {
-              // Gán số thứ tự gốc rồi lọc theo filter
               const indexed = detail.answers.map((a, idx) => ({ a, origIdx: idx }))
 
               const filtered = indexed.filter(({ a }) => {
@@ -159,7 +149,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
                 return true
               })
 
-              // Sắp xếp: tự luận chưa chấm lên trên, giữ nguyên thứ tự gốc trong từng nhóm
               const sorted = [...filtered].sort((x, y) => {
                 const xTuLuan = x.a.questionCategory === 'Tự luận' || x.a.questionCategory === 'TuLuan' || x.a.questionCategory === 'TL'
                 const yTuLuan = y.a.questionCategory === 'Tự luận' || y.a.questionCategory === 'TuLuan' || y.a.questionCategory === 'TL'
@@ -176,7 +165,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
 
               return (
                 <div className="space-y-3">
-                  {/* Header + filter tabs */}
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <h3 className="text-sm font-medium text-gray-700 flex items-center gap-1.5">
                       <ListFilter className="h-4 w-4 text-gray-400" />
@@ -206,7 +194,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
                     </div>
                   </div>
 
-                  {/* Thông báo nhỏ khi đang xem tự luận có câu chưa chấm */}
                   {filter === 'tuLuan' && ungradedEssayCount > 0 && (
                     <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
                       ↑ {ungradedEssayCount} câu chưa chấm được đẩy lên đầu danh sách
@@ -240,7 +227,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
                           }`}
                         >
                           <div className="flex items-start gap-2">
-                            {/* Icon kết quả */}
                             {isTuLuan ? (
                               isGraded ? (
                                 isEssayCorrect
@@ -266,7 +252,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
                                 )}
                               </div>
 
-                              {/* Câu trả lời */}
                               <div className="mt-1">
                                 <p className="text-xs text-gray-500 inline">
                                   Trả lời:{' '}
@@ -286,14 +271,12 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
                                 )}
                               </div>
 
-                              {/* Đáp án đúng cho trắc nghiệm */}
                               {!isTuLuan && !a.isCorrect && a.correctAnswerContent && (
                                 <p className="text-xs text-green-700 mt-0.5">
                                   ✅ Đáp án đúng: <span className="font-semibold">{a.correctAnswerContent}</span>
                                 </p>
                               )}
 
-                              {/* Đáp án chuẩn cho tự luận */}
                               {isTuLuan && a.suggestedAnswer && (
                                 <div className="mt-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200">
                                   <p className="text-xs font-semibold text-emerald-700 mb-1">📋 Đáp án chuẩn / Hướng dẫn chấm:</p>
@@ -301,7 +284,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
                                 </div>
                               )}
 
-                              {/* AI Grading result */}
                               {isTuLuan && a.aiGradingStatus === 'Done' && (a.aiScore != null || a.aiComment) && (
                                 <div className="mt-2 p-2.5 rounded-lg bg-violet-50 border border-violet-200">
                                   <div className="flex items-center gap-1.5 mb-1">
@@ -327,7 +309,6 @@ export function ResultDetailDialog({ open, examSubmissionId, onClose, isAdmin = 
                                 <p className="mt-2 text-xs text-red-500">⚠️ AI chấm lỗi, vui lòng chấm thủ công.</p>
                               )}
 
-                              {/* Chấm điểm tự luận - chỉ admin mới thấy nút */}
                               {isTuLuan && isAdmin && (
                                 <div className="mt-2 flex items-center gap-2">
                                   {!isGraded && (

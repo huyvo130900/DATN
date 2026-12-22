@@ -21,10 +21,6 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>
 
-// Kỳ thi giờ có thể gán 1-n khoa - trả về TOÀN BỘ danh sách khoa của kỳ thi (rỗng = không giới
-// hạn khoa) để lọc ngân hàng câu hỏi đúng theo (các) khoa đó, thay vì thu gọn về 1 chuỗi đơn
-// (BUG FIX: thu gọn về 1 chuỗi từng khiến kỳ thi 0 hoặc 2+ khoa bị sinh đề từ TOÀN BỘ ngân hàng
-// câu hỏi mọi khoa thay vì đúng phạm vi khoa của kỳ thi đó).
 function campaignDeptNames(examCampaign: ExamCampaignDto | null): string[] {
   return examCampaign?.departmentNames ?? []
 }
@@ -35,7 +31,6 @@ interface GenerateExamsDialogProps {
   onClose: () => void
   onSuccess: (message: string) => void
 }
-
 
 export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: GenerateExamsDialogProps) {
   const [checking, setChecking] = useState(false)
@@ -57,7 +52,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
     },
   })
 
-  // Load initial form values
   useEffect(() => {
     if (open) {
       if (examCampaign) {
@@ -76,7 +70,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
     }
   }, [open, examCampaign, form])
 
-  // Watch form fields for live validation
   const watchAllFields = form.watch()
   const { totalQuestions, multipleChoiceQuestions, essayQuestions, easyQuestions, mediumQuestions, hardQuestions } = watchAllFields
 
@@ -157,7 +150,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !generating) onClose() }}>
       <DialogContent className="max-w-lg p-0 gap-0 overflow-hidden" hideClose>
-        {/* Header */}
         <div className="flex items-center justify-between p-5 border-b bg-info/5">
           <div className="flex items-center gap-2">
             <div className="p-2 bg-info rounded-lg text-info-foreground">
@@ -175,9 +167,7 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
           </DialogClose>
         </div>
 
-        {/* Content */}
         <form onSubmit={form.handleSubmit(handleGenerate)} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
-          {/* General Configs */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-gray-700 uppercase tracking-wider">Số lượng đề cần tạo *</label>
@@ -196,7 +186,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
             </div>
           </div>
 
-          {/* Department */}
           <div className="space-y-1">
             <label className="text-xs font-semibold text-gray-700 uppercase tracking-wider">Khoa / Phòng nguồn</label>
             <Input
@@ -208,7 +197,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
             />
           </div>
 
-          {/* Allocation Details */}
           <div className="border border-gray-100 rounded-xl p-4 bg-gray-50/50 space-y-4">
             <div>
               <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
@@ -218,7 +206,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
               <p className="text-[11px] text-gray-400 mt-0.5">Số câu hỏi thành phần trong một đề thi</p>
             </div>
 
-            {/* Type breakdown */}
             <div className="space-y-2">
               <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Thể loại câu hỏi</h4>
               <div className="grid grid-cols-2 gap-4">
@@ -243,7 +230,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
               </div>
             </div>
 
-            {/* Difficulty breakdown */}
             <div className="space-y-2">
               <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Độ khó</h4>
               <div className="grid grid-cols-3 gap-2">
@@ -278,7 +264,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
             </div>
           </div>
 
-          {/* Local validation Error */}
           {validationError && (
             <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-xs flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -286,7 +271,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
             </div>
           )}
 
-          {/* Warnings and messages from check bank API */}
           {checkWarnings.length > 0 && (
             <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-xs space-y-1">
               <p className="font-bold flex items-center gap-1.5 text-amber-700">
@@ -308,7 +292,6 @@ export function GenerateExamsDialog({ open, examCampaign, onClose, onSuccess }: 
             </div>
           )}
 
-          {/* Action buttons */}
           <div className="flex justify-between items-center gap-2 pt-3 border-t">
             <Button
               type="button"

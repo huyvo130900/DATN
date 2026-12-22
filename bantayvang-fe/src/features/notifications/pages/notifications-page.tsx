@@ -50,7 +50,6 @@ export function NotificationsPage() {
         setNotifications(response.data.data)
       }
     } catch {
-      // silent
     } finally {
       setIsLoading(false)
     }
@@ -61,14 +60,14 @@ export function NotificationsPage() {
       await notificationsApi.markAllAsRead()
       toast.success('Đã đánh dấu tất cả là đã đọc')
       loadNotifications()
-    } catch { /* silent */ }
+    } catch { }
   }
 
   async function handleDelete(id: number) {
     try {
       await notificationsApi.delete(id)
       setNotifications((prev) => prev.filter((n) => n.id !== id))
-    } catch { /* silent */ }
+    } catch { }
   }
 
   async function handleMarkRead(id: number) {
@@ -77,7 +76,7 @@ export function NotificationsPage() {
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
       )
-    } catch { /* silent */ }
+    } catch { }
   }
 
   async function handleCreateNotification(data: CreateNotificationDto) {
@@ -307,7 +306,6 @@ function BroadcastDialog({
           </DialogClose>
         </div>
         <div className="p-4 space-y-4">
-          {/* Target */}
           <div className="grid grid-cols-3 gap-2">
             {!isDeptManager && (
               <button
@@ -389,7 +387,6 @@ function BroadcastDialog({
             </div>
           )}
 
-          {/* Type */}
           <div className="space-y-1">
             <label className="text-sm font-medium text-foreground">Loại thông báo</label>
             <div className="flex gap-2 flex-wrap">

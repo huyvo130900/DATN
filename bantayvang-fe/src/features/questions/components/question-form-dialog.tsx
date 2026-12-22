@@ -50,11 +50,6 @@ export function QuestionFormDialog({
   const khoaPhongValue = form.watch('department')
   const questionCategoryId = form.watch('questionCategoryId')
   const selectedType = questionTypes.find((t) => t.id === questionCategoryId)
-  // BUG FIX: previously only matched 'tự luận'/'tu luan' as a substring of the category
-  // name/description, which missed short category codes like "TL" (the abbreviation this
-  // app actually uses in several seeded/real categories - see the matching backend fix in
-  // EssayQuestionHelper / CreateQuestionAsync). Use the same canonical essay-code list so the
-  // frontend and backend agree on which categories are Tự luận.
   const ESSAY_CATEGORY_CODES = ['tự luận', 'tuluan', 'tu luan', 'tu_luan', 'tl', 'essay']
   const matchesEssayCode = (value?: string | null) => {
     if (!value) return false
@@ -67,12 +62,6 @@ export function QuestionFormDialog({
     if (isEssay) {
       const currentChoices = form.getValues('options')
       const first = currentChoices?.[0]
-      // A single-element array isn't necessarily complete: react-hook-form's register()
-      // on 'options.0.content' can auto-vivify options[0] with only `content` set (no
-      // orderIndex/isCorrect) before this effect runs, which happens whenever the question
-      // started with an empty options array (essay questions imported via Excel/Word only
-      // populate SuggestedAnswer, not QuestionOptions). Require orderIndex/isCorrect to
-      // actually be present before treating the array as already synced.
       const isComplete = !!currentChoices && currentChoices.length === 1
         && first?.orderIndex !== undefined && first?.isCorrect !== undefined
       if (!isComplete) {
@@ -150,9 +139,6 @@ export function QuestionFormDialog({
       const res = await apiClient.post<ApiResponse<{ fileUrl: string }>>(
         `/upload/image?folder=${encodeURIComponent(folderPath)}`,
         formData,
-        // BUG FIX: literal 'multipart/form-data' (no boundary) makes the browser send that exact
-        // Content-Type instead of auto-generating one with a boundary - `undefined` deletes
-        // apiClient's default 'application/json' header so the browser computes it correctly.
         { headers: { 'Content-Type': undefined } }
       )
       if (res.data.success && res.data.data?.fileUrl) {
@@ -217,7 +203,6 @@ export function QuestionFormDialog({
         </div>
 
         <form onSubmit={handleFormSubmit} className="p-5 space-y-4">
-          {/* Nội dung */}
           <div className="space-y-1">
             <label className="text-sm font-medium text-gray-700">Nội dung câu hỏi *</label>
             <textarea
@@ -241,7 +226,6 @@ export function QuestionFormDialog({
             )}
           </div>
 
-          {/* Metadata row */}
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1">
               <label className="text-sm font-medium text-foreground">Loại câu hỏi</label>
@@ -312,7 +296,6 @@ export function QuestionFormDialog({
             </div>
           </div>
 
-          {/* Image upload */}
           <div className="space-y-2">
             <label className="text-sm font-medium text-gray-700">Hình ảnh (tùy chọn)</label>
             <div className="mt-1">
@@ -353,7 +336,6 @@ export function QuestionFormDialog({
             </div>
           </div>
 
-          {/* Choices / Standard Answer */}
           {isEssay ? (
             <div className="space-y-1">
               <label className="text-sm font-medium text-gray-700">Đáp án chuẩn / Hướng dẫn chấm</label>
@@ -381,7 +363,6 @@ export function QuestionFormDialog({
             />
           )}
 
-          {/* Actions */}
           <div className="flex justify-end gap-2 pt-4 border-t">
             <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
               Hủy
@@ -398,14 +379,6 @@ export function QuestionFormDialog({
 
 function getDefaults(question: QuestionDto | null): CreateQuestionFormData {
   if (question) {
-    // BUG FIX: the "Đáp án chuẩn" textarea for Tự luận questions is registered on
-    // `options.0.content` (see the render below), so editing a question always reads its
-    // existing answer from `options[0]` - but a question whose SuggestedAnswer was set via
-    // direct API/import (Excel/Word, or an admin script) legitimately has an EMPTY options
-    // array, so the field showed blank even though a real answer existed in the DB. Fall back
-    // to `question.suggestedAnswer` whenever there's no options[0] to read from, so opening
-    // the edit dialog doesn't look like the answer never made it in - and, combined with the
-    // matching backend fix, doesn't risk quietly blanking it out on save either.
     const options = question.options.length > 0
       ? question.options.map((l) => ({
           content: l.content || '',

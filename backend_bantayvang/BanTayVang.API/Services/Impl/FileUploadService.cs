@@ -2,21 +2,16 @@ using BanTayVang.API.Services.Interfaces;
 
 namespace BanTayVang.API.Services.Impl
 {
-    /// <summary>
-    /// File upload implementation with OWASP security
-    /// </summary>
     public class FileUploadService : IFileUploadService
     {
         private readonly IWebHostEnvironment _env;
         private readonly ILogger<FileUploadService> _logger;
         private readonly IHttpContextAccessor _httpContextAccessor;
 
-        // OWASP A08: Whitelist allowed file types
         private readonly string[] _allowedExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp" };
         private readonly string[] _allowedMimeTypes = { "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp" };
-        private const long MaxFileSize = 10 * 1024 * 1024; // 10 MB
+        private const long MaxFileSize = 10 * 1024 * 1024;
 
-        // Magic numbers for image validation
         private static readonly Dictionary<string, byte[][]> FileSignatures = new()
         {
             { ".jpg", new[] { new byte[] { 0xFF, 0xD8, 0xFF } } },
@@ -42,20 +37,16 @@ namespace BanTayVang.API.Services.Impl
             if (file == null || file.Length == 0)
                 return new FileValidationResult { IsValid = false, ErrorMessage = "File trống" };
 
-            // Check size
             if (file.Length > MaxFileSize)
                 return new FileValidationResult { IsValid = false, ErrorMessage = "File quá lớn (tối đa 10MB)" };
 
-            // Check extension
             var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
             if (!_allowedExtensions.Contains(extension))
                 return new FileValidationResult { IsValid = false, ErrorMessage = "Định dạng file không hỗ trợ. Chỉ chấp nhận: " + string.Join(", ", _allowedExtensions) };
 
-            // Check MIME type
             if (!_allowedMimeTypes.Contains(file.ContentType.ToLowerInvariant()))
                 return new FileValidationResult { IsValid = false, ErrorMessage = "MIME type không hợp lệ" };
 
-            // OWASP A08: Validate file signature (magic numbers) to prevent file type spoofing
             if (!ValidateFileSignature(file, extension))
                 return new FileValidationResult { IsValid = false, ErrorMessage = "Nội dung file không khớp với định dạng" };
 
@@ -85,18 +76,15 @@ namespace BanTayVang.API.Services.Impl
                 if (!Directory.Exists(uploadsFolder))
                     Directory.CreateDirectory(uploadsFolder);
 
-                // Generate safe filename
                 var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 var safeFileName = $"{Guid.NewGuid()}{extension}";
                 var filePath = Path.Combine(uploadsFolder, safeFileName);
 
-                // Save file
                 using (var stream = new FileStream(filePath, FileMode.Create))
                 {
                     await file.CopyToAsync(stream);
                 }
 
-                // Build URL
                 var request = _httpContextAccessor.HttpContext?.Request;
                 var baseUrl = request != null ? $"{request.Scheme}://{request.Host}" : "";
                 var fileUrl = $"{baseUrl}/uploads/{safeSubFolder}/{safeFileName}";
@@ -134,8 +122,6 @@ namespace BanTayVang.API.Services.Impl
                 }
                 else
                 {
-                    // Not an http(s) URL (e.g. a bare "/uploads/questions/x.png" path) - treat the
-                    // whole string as a relative path candidate; still fully validated below.
                     relativePath = fileUrl.TrimStart('/');
                 }
 
@@ -148,7 +134,6 @@ namespace BanTayVang.API.Services.Impl
 
                 var filePath = Path.GetFullPath(Path.Combine(uploadsRoot, relativePath));
 
-                // Defense in depth: the resolved path must still be inside uploadsRoot.
                 if (!filePath.StartsWith(uploadsRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 {
                     _logger.LogWarning("Blocked attempt to delete a file outside the uploads directory: {FileUrl}", fileUrl);
@@ -171,10 +156,6 @@ namespace BanTayVang.API.Services.Impl
             }
         }
 
-        /// <summary>
-        /// Validate file content matches the extension (magic numbers)
-        /// OWASP A08 prevention
-        /// </summary>
         private bool ValidateFileSignature(IFormFile file, string extension)
         {
             if (!FileSignatures.ContainsKey(extension))
@@ -185,7 +166,6 @@ namespace BanTayVang.API.Services.Impl
             var signatures = FileSignatures[extension];
             var headerBytes = reader.ReadBytes(signatures.Max(s => s.Length));
 
-            // Reset stream position
             stream.Position = 0;
 
             return signatures.Any(signature =>

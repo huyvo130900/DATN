@@ -7,11 +7,6 @@ using MimeKit;
 
 namespace BanTayVang.API.Services.Impl
 {
-    /// <summary>
-    /// Email service using MailKit with SMTP
-    /// OWASP A02: Cryptographic Failures - Use TLS
-    /// OWASP A09: Security Logging - Log email events
-    /// </summary>
     public class EmailService : IEmailService
     {
         private readonly EmailSettings _settings;
@@ -29,7 +24,6 @@ namespace BanTayVang.API.Services.Impl
             {
                 if (!_settings.EnableEmailSending)
                 {
-                    // Dev mode: just log instead of sending
                     _logger.LogInformation("EMAIL [DEV MODE - NOT SENT]: To={ToEmail}, Subject={Subject}", toEmail, subject);
                     return true;
                 }
@@ -55,7 +49,6 @@ namespace BanTayVang.API.Services.Impl
 
                 using var client = new SmtpClient();
                 
-                // OWASP A02: Use TLS
                 var secureSocketOption = _settings.UseSsl 
                     ? SecureSocketOptions.StartTls 
                     : SecureSocketOptions.None;
@@ -110,7 +103,6 @@ namespace BanTayVang.API.Services.Impl
 </body>
 </html>";
 
-            // Dev mode: log mã OTP ra console để dễ test mà không cần SMTP thật
             if (!_settings.EnableEmailSending)
             {
                 _logger.LogInformation("OTP [DEV MODE - NOT SENT]: To={ToEmail}, Purpose={Purpose}, Code={Code}", toEmail, purpose, code);

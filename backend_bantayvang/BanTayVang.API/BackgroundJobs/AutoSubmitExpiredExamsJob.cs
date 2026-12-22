@@ -2,11 +2,6 @@ using BanTayVang.API.Services.Interfaces.Exams;
 
 namespace BanTayVang.API.BackgroundJobs
 {
-    /// <summary>
-    /// Background service that auto-submits expired exam sessions
-    /// Runs every 1 minute
-    /// OWASP A04: Insecure Design - prevents users from holding sessions indefinitely
-    /// </summary>
     public class AutoSubmitExpiredExamsJob : BackgroundService
     {
         private readonly IServiceScopeFactory _scopeFactory;
@@ -50,7 +45,6 @@ namespace BanTayVang.API.BackgroundJobs
                 }
                 catch (TaskCanceledException)
                 {
-                    // Expected when service is stopping
                     break;
                 }
             }

@@ -32,9 +32,6 @@ const toLocalInputString = (dateStr: string | null | undefined): string => {
   return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
-// Chế độ luyện tập tồn tại vĩnh viễn - không cần người dùng chọn ngày giờ, tự gán một khoảng
-// thời gian rất dài (bắt đầu ngay bây giờ, kết thúc sau 10 năm) để hài lòng validation sẵn có
-// (StartTime/EndTime bắt buộc) mà không thực sự giới hạn thời gian luyện tập.
 const practiceModeStartTime = () => toLocalInputString(new Date().toISOString())
 const practiceModeEndTime = () => {
   const d = new Date()
@@ -69,12 +66,10 @@ export function KyThiFormDialog({ open, examCampaign, onClose, onSubmit, isLoadi
     defaultValues: { campaignCode: '', campaignName: '', description: '', departmentIds: [], accessMode: 'Department', isPracticeMode: false, startTime: '', endTime: '', organizedBy: '', minPassQuestions: '' as any, totalQuestions: '' as any, durationMinutes: '' as any },
   })
 
-  // Programmatically register custom fields
   useEffect(() => {
     form.register('departmentIds')
   }, [form])
 
-  // Load departments
   useEffect(() => {
     if (open) {
       departmentApi.getAll({ status: true, pageSize: 100 })
@@ -83,7 +78,6 @@ export function KyThiFormDialog({ open, examCampaign, onClose, onSubmit, isLoadi
     }
   }, [open])
 
-  // Close dropdown on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -168,8 +162,6 @@ export function KyThiFormDialog({ open, examCampaign, onClose, onSubmit, isLoadi
 
   const setAccessMode = (value: 'Department' | 'AssignedList') => {
     form.setValue('accessMode', value, { shouldDirty: true })
-    // Danh sách chỉ định không dùng khoa - xóa lựa chọn cũ để tránh gửi dữ liệu khoa còn sót lại
-    // từ lúc trước đó đang ở chế độ "Theo khoa".
     if (value === 'AssignedList' && !isDeptManager) {
       form.setValue('departmentIds', [])
     }
@@ -178,7 +170,6 @@ export function KyThiFormDialog({ open, examCampaign, onClose, onSubmit, isLoadi
   const togglePracticeMode = (value: boolean) => {
     form.setValue('isPracticeMode', value, { shouldDirty: true })
     if (value) {
-      // Luyện tập tồn tại vĩnh viễn - tự gán 1 khoảng thời gian rất dài thay vì bắt người dùng chọn.
       form.setValue('startTime', practiceModeStartTime())
       form.setValue('endTime', practiceModeEndTime())
     }

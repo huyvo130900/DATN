@@ -41,40 +41,29 @@ public partial class BanTayVangDbContext : DbContext
 
     public virtual DbSet<Role> Roles { get; set; }
 
-    // JWT Authentication Models
     public virtual DbSet<RefreshToken> RefreshTokens { get; set; }
 
     public virtual DbSet<UserSession> UserSessions { get; set; }
 
-    // Notification System
     public virtual DbSet<Notification> Notifications { get; set; }
 
-    // Exam Assignments
     public virtual DbSet<ExamAssignment> ExamAssignments { get; set; }
 
-    // Ky Thi
     public virtual DbSet<ExamCampaign> ExamCampaigns { get; set; }
 
-    // Kỳ thi - Khoa (1 kỳ thi có thể gán cho 1-n khoa)
     public virtual DbSet<ExamCampaignDepartment> ExamCampaignDepartments { get; set; }
 
-    // Đăng Ký Thi
     public virtual DbSet<ExamRegistration> ExamRegistrations { get; set; }
 
-    // Department Management (v2.0)
     public virtual DbSet<Department> Departments { get; set; }
 
-    // Xác thực email bằng mã OTP (đăng ký thí sinh ngoại / quên mật khẩu)
     public virtual DbSet<EmailVerificationCode> EmailVerificationCodes { get; set; }
-
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<ExamSubmission>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__BAITHI__3214EC077508193A");
-
-            
 
             entity.Property(e => e.ExamPaperCode).HasMaxLength(50);
             entity.Property(e => e.SubmitTime).HasColumnType("datetime");
@@ -94,12 +83,9 @@ public partial class BanTayVangDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
-
         modelBuilder.Entity<CheatWarning>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__CANHBAOG__3214EC07EB40AF3B");
-
-            
 
             entity.Property(e => e.WarningType).HasMaxLength(100);
             entity.Property(e => e.ActionTime).HasColumnType("datetime");
@@ -112,8 +98,6 @@ public partial class BanTayVangDbContext : DbContext
         modelBuilder.Entity<Question>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__CAUHOI__3214EC070C9BF858");
-
-            
 
             entity.Property(e => e.IsDeleted).HasDefaultValue(false);
             entity.Property(e => e.Difficulty).HasMaxLength(50);
@@ -129,8 +113,6 @@ public partial class BanTayVangDbContext : DbContext
         modelBuilder.Entity<SubmissionDetail>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__CHITIETL__3214EC07199D44E7");
-
-            
 
             entity.Property(e => e.IsSaved).HasDefaultValue(false);
             entity.Property(e => e.AnswerTime).HasColumnType("datetime");
@@ -152,8 +134,6 @@ public partial class BanTayVangDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__DETHI__3214EC07A61E2A85");
 
-            
-
             entity.Property(e => e.ExamPaperCode).HasMaxLength(50);
             entity.Property(e => e.CreatedAt).HasColumnType("datetime");
             entity.Property(e => e.ExamPaperName).HasMaxLength(255);
@@ -171,8 +151,6 @@ public partial class BanTayVangDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__DETHI_CA__3214EC074EED9C55");
 
-            
-
             entity.HasOne(d => d.Question).WithMany(p => p.ExamPaperQuestions)
                 .HasForeignKey(d => d.QuestionId)
                 .HasConstraintName("FK__DETHI_CAU__IdCau__59FA5E80");
@@ -186,8 +164,6 @@ public partial class BanTayVangDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__LOAICAUH__3214EC071DD715C9");
 
-            
-
             entity.Property(e => e.Description).HasMaxLength(255);
             entity.Property(e => e.CategoryName).HasMaxLength(100);
         });
@@ -195,8 +171,6 @@ public partial class BanTayVangDbContext : DbContext
         modelBuilder.Entity<AuditLog>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__LOGTHAOT__3214EC076B8FE2F7");
-
-            
 
             entity.Property(e => e.IpAddress)
                 .HasMaxLength(50);
@@ -218,7 +192,6 @@ public partial class BanTayVangDbContext : DbContext
                 .IsRequired(false);
         });
 
-
         modelBuilder.Entity<Department>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -236,7 +209,6 @@ public partial class BanTayVangDbContext : DbContext
                 .IsRequired(false);
         });
 
-        // DeptManagerDeptId on User
         modelBuilder.Entity<User>()
             .HasOne(t => t.ManagedDepartment)
             .WithMany()
@@ -248,8 +220,6 @@ public partial class BanTayVangDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__LUACHON__3214EC07716560A0");
 
-            
-
             entity.HasOne(d => d.Question).WithMany(p => p.QuestionOptions)
                 .HasForeignKey(d => d.QuestionId)
                 .HasConstraintName("FK__LUACHON__IdCauHo__5CD6CB2B");
@@ -258,8 +228,6 @@ public partial class BanTayVangDbContext : DbContext
         modelBuilder.Entity<LoginSession>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__PHIENDAN__3214EC0786D0DC9F");
-
-            
 
             entity.Property(e => e.Ip)
                 .HasMaxLength(50)
@@ -277,7 +245,6 @@ public partial class BanTayVangDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__TAIKHOAN__3214EC07D2108DB4");
 
-            
             entity.HasQueryFilter(e => !e.IsDeleted);
 
             entity.Property(e => e.JobTitle).HasMaxLength(100);
@@ -293,8 +260,6 @@ public partial class BanTayVangDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__TAIKHOAN__3214EC07DCEDD2F9");
 
-            
-
             entity.HasOne(d => d.User).WithMany(p => p.UserRoles)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("FK__TAIKHOAN___IdTai__5EBF139D");
@@ -308,19 +273,15 @@ public partial class BanTayVangDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__VAITRO__3214EC07828E2FD1");
 
-            
-
             entity.Property(e => e.RoleCode).HasMaxLength(50);
             entity.Property(e => e.Description).HasMaxLength(255);
             entity.Property(e => e.RoleName).HasMaxLength(100);
         });
 
-        // JWT Authentication Models Configuration
         modelBuilder.Entity<RefreshToken>(entity =>
         {
             entity.HasKey(e => e.Id);
             
-
             entity.Property(e => e.Token)
                 .IsRequired()
                 .HasMaxLength(500);
@@ -355,7 +316,6 @@ public partial class BanTayVangDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             
-
             entity.Property(e => e.SessionId)
                 .IsRequired()
                 .HasMaxLength(100);
@@ -389,7 +349,6 @@ public partial class BanTayVangDbContext : DbContext
             entity.HasIndex(e => e.UserId);
         });
 
-        // Notification configuration
         modelBuilder.Entity<Notification>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -405,7 +364,6 @@ public partial class BanTayVangDbContext : DbContext
             entity.HasIndex(e => e.UserId);
         });
 
-        // ExamAssignment configuration
         modelBuilder.Entity<ExamAssignment>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -422,7 +380,6 @@ public partial class BanTayVangDbContext : DbContext
             entity.HasIndex(e => e.UserId);
         });
 
-        // ExamCampaignDepartment configuration (1 kỳ thi - n khoa)
         modelBuilder.Entity<ExamCampaignDepartment>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -438,7 +395,6 @@ public partial class BanTayVangDbContext : DbContext
             entity.HasIndex(e => new { e.ExamCampaignId, e.DepartmentId }).IsUnique();
         });
 
-        // EmailVerificationCode configuration (OTP cho đăng ký / quên mật khẩu)
         modelBuilder.Entity<EmailVerificationCode>(entity =>
         {
             entity.HasKey(e => e.Id);

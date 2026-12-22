@@ -14,7 +14,6 @@ const initialState: ExamsState = {
   error: null,
 }
 
-// Dùng cho trang admin: lấy TẤT CẢ đề thi (không lọc status)
 export const fetchAllExams = createAsyncThunk(
   'exams/fetchAll',
   async (_, { rejectWithValue }) => {
@@ -29,7 +28,6 @@ export const fetchAllExams = createAsyncThunk(
   }
 )
 
-// Vẫn giữ fetchActiveExams để trang học sinh dùng
 export const fetchActiveExams = createAsyncThunk(
   'exams/fetchActive',
   async (_, { rejectWithValue }) => {
@@ -50,7 +48,6 @@ const examsSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      // fetchAllExams
       .addCase(fetchAllExams.pending, (state) => {
         state.isLoading = true
         state.error = null
@@ -63,7 +60,6 @@ const examsSlice = createSlice({
         state.isLoading = false
         state.error = action.payload as string
       })
-      // fetchActiveExams
       .addCase(fetchActiveExams.pending, (state) => {
         state.isLoading = true
         state.error = null

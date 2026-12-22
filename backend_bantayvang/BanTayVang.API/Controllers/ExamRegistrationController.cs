@@ -12,12 +12,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Quản lý đơn đăng ký thi của Thí sinh ngoại.
-    /// Phân quyền:
-    ///   - Admin: xem và duyệt tất cả đơn của mọi khoa.
-    ///   - DeptManager: chỉ xem và duyệt đơn thuộc đúng khoa mình quản lý.
-    /// </summary>
     [Route("api/[controller]")]
     [ApiController]
     public class ExamRegistrationController : ControllerBase
@@ -33,10 +27,6 @@ namespace BanTayVang.API.Controllers
             _context = context;
         }
 
-        // -------------------------------------------------------
-        // POST /api/ExamRegistration/public
-        // Thí sinh ngoại tự nộp đơn (không cần đăng nhập)
-        // -------------------------------------------------------
         [HttpPost("public")]
         [AllowAnonymous]
         public async Task<IActionResult> Create([FromBody] CreateExamRegistrationDto dto)
@@ -52,11 +42,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        // -------------------------------------------------------
-        // GET /api/ExamRegistration/pending
-        // Admin → thấy tất cả đơn đang chờ
-        // DeptManager → chỉ thấy đơn của khoa mình
-        // -------------------------------------------------------
         [HttpGet("pending")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> GetPending()
@@ -66,11 +51,6 @@ namespace BanTayVang.API.Controllers
             return Ok(list);
         }
 
-        // -------------------------------------------------------
-        // POST /api/ExamRegistration/{id}/approve
-        // Admin → duyệt bất kỳ đơn nào
-        // DeptManager → chỉ duyệt đơn thuộc khoa mình
-        // -------------------------------------------------------
         [HttpPost("{id}/approve")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> Approve(int id)
@@ -78,7 +58,6 @@ namespace BanTayVang.API.Controllers
             var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(userIdString, out int userId)) return Unauthorized();
 
-            // Kiểm tra đơn tồn tại
             var reg = await _context.ExamRegistrations.FindAsync(id);
             if (reg == null || reg.Status != "Pending")
                 return NotFound(new { Message = "Không tìm thấy đơn đăng ký đang chờ duyệt." });
@@ -98,11 +77,6 @@ namespace BanTayVang.API.Controllers
             return BadRequest(new { Message = "Không thể phê duyệt đơn này." });
         }
 
-        // -------------------------------------------------------
-        // POST /api/ExamRegistration/{id}/reject
-        // Admin → từ chối bất kỳ đơn nào
-        // DeptManager → chỉ từ chối đơn thuộc khoa mình
-        // -------------------------------------------------------
         [HttpPost("{id}/reject")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> Reject(int id, [FromBody] RejectDto dto)
@@ -110,7 +84,6 @@ namespace BanTayVang.API.Controllers
             var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(userIdString, out int userId)) return Unauthorized();
 
-            // Kiểm tra đơn tồn tại
             var reg = await _context.ExamRegistrations.FindAsync(id);
             if (reg == null || reg.Status != "Pending")
                 return NotFound(new { Message = "Không tìm thấy đơn đăng ký đang chờ duyệt." });
@@ -130,14 +103,10 @@ namespace BanTayVang.API.Controllers
             return BadRequest(new { Message = "Không thể từ chối đơn này." });
         }
 
-        // -------------------------------------------------------
-        // Helper: Lấy DepartmentId mà người dùng hiện tại quản lý.
-        // Trả về null nếu là Admin (Admin không bị giới hạn khoa).
-        // -------------------------------------------------------
         private int? GetManagedDepartmentId()
         {
             var role = User.FindFirst(ClaimTypes.Role)?.Value;
-            if (role != "DeptManager") return null; // Admin → không lọc
+            if (role != "DeptManager") return null;
 
             var claim = User.FindFirst("managed_department_id")?.Value;
             return int.TryParse(claim, out int deptId) ? deptId : null;

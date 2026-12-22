@@ -5,12 +5,6 @@ export interface PillProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
   active?: boolean
 }
 
-/**
- * Nút dạng "pill" cho nhóm lọc chuyển đổi (vd lọc theo khoa) - trước đây copy-paste
- * độc lập ở exams-page.tsx, ky-thi-page.tsx, grading-page.tsx với cùng 1 công thức
- * class dài (dễ lệch nhau khi sửa 1 chỗ quên chỗ khác, như đã từng xảy ra với màu
- * blue-600 còn sót lại ở một vài nơi).
- */
 const Pill = React.forwardRef<HTMLButtonElement, PillProps>(
   ({ active, className, type = 'button', ...props }, ref) => (
     <button

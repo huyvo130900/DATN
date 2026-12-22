@@ -22,7 +22,6 @@ export function ChangePasswordPage() {
       setError('Vui lòng điền đầy đủ các trường')
       return
     }
-    // TEMP: hạ yêu cầu mật khẩu xuống tối thiểu 6 ký tự để tiện demo/quay video.
     if (newPassword.length < 6) {
       setError('Mật khẩu mới phải từ 6 ký tự trở lên')
       return

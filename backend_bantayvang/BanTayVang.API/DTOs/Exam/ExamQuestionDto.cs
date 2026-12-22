@@ -8,7 +8,6 @@ namespace BanTayVang.API.DTOs.Exam
         public int QuestionOrder { get; set; }
         public List<ExamChoiceDto> Options { get; set; } = new();
         
-        // Câu trả lời của thí sinh (nếu đã trả lời)
         public int? SelectedOptionId { get; set; }
         public List<int> SelectedOptionIdList { get; set; } = new();
         public string? EssayAnswer { get; set; }

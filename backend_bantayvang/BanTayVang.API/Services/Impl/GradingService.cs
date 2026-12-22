@@ -78,7 +78,6 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // Lấy TẤT CẢ bài thi của đề này (kể cả thi lại) để tính số lần thi
                 var allBaithis = await _context.ExamSubmissions
                     .AsNoTracking()
                     .IgnoreQueryFilters()
@@ -89,13 +88,11 @@ namespace BanTayVang.API.Services.Impl
                     .OrderByDescending(b => b.SubmitTime)
                     .ToListAsync();
 
-                // Group theo user, lấy bài thi gần nhất (điểm mới nhất)
                 var latestPerUser = allBaithis
                     .GroupBy(b => b.UserId)
                     .Select(g => g.First())
                     .ToList();
 
-                // Đếm số lần thi và tổng gian lận mỗi user
                 var countPerUser = allBaithis
                     .GroupBy(b => b.UserId)
                     .ToDictionary(
@@ -198,7 +195,6 @@ namespace BanTayVang.API.Services.Impl
                 int correctCount = 0;
                 double totalScore = 0;
 
-                // Group answers by question to support multiple-choice
                 var answersByQuestion = examSubmission.SubmissionDetails
                     .Where(c => c.QuestionId.HasValue)
                     .GroupBy(c => c.QuestionId!.Value);
@@ -219,7 +215,6 @@ namespace BanTayVang.API.Services.Impl
 
                     if (isEssay)
                     {
-                        // For essay, preserve existing ScoreObtained which is manually graded
                         var score = group.FirstOrDefault()?.ScoreObtained ?? 0;
                         if (score > 0)
                         {
@@ -297,7 +292,6 @@ namespace BanTayVang.API.Services.Impl
 
                 await _context.SaveChangesAsync();
 
-                // Tính lại tổng số câu đúng cho bài thi
                 if (detail.ExamSubmissionId.HasValue)
                 {
                     var examSubmission = await _context.ExamSubmissions
@@ -314,7 +308,6 @@ namespace BanTayVang.API.Services.Impl
                         double sumScore = 0;
                         int correctAnswers = 0;
 
-                        // Group theo QuestionId để xử lý đúng câu hỏi nhiều đáp án (multi-select)
                         var byQuestion = examSubmission.SubmissionDetails
                             .Where(c => c.QuestionId.HasValue)
                             .GroupBy(c => c.QuestionId!.Value);
@@ -327,15 +320,12 @@ namespace BanTayVang.API.Services.Impl
 
                             if (isTuLuan)
                             {
-                                // Câu tự luận: lấy điểm của dòng đầu tiên (chỉ 1 dòng/câu)
                                 var score = group.First().ScoreObtained;
                                 if (score > 0) correctAnswers++;
                                 sumScore += score ?? 0;
                             }
                             else
                             {
-                                // Câu trắc nghiệm: mỗi đáp án đúng được chia đều 1.0/group.Count()
-                                // Tổng các dòng trong group = 1.0 nếu đúng hết, < 1.0 nếu đúng một phần
                                 var groupSum = group.Sum(c => c.ScoreObtained ?? 0);
                                 if (groupSum > 0) correctAnswers++;
                                 sumScore += groupSum;
@@ -369,7 +359,7 @@ namespace BanTayVang.API.Services.Impl
                     .Include(b => b.ExamPaper)
                     .Include(b => b.ExamCampaign)
                     .OrderByDescending(b => b.TotalScore)
-                    .ThenBy(b => b.SubmitTime) // tie-break by submission time
+                    .ThenBy(b => b.SubmitTime)
                     .Take(top)
                     .ToListAsync();
 
@@ -509,7 +499,6 @@ namespace BanTayVang.API.Services.Impl
                     if (group.Any(c => c.ScoreObtained != null)) mcqGraded++;
                 }
 
-                // Check correctness (so khớp tập hợp đáp án đúng và lựa chọn của user)
                 var correctChoiceIds = question.QuestionOptions
                     .Where(l => l.IsCorrect == true)
                     .Select(l => l.Id)
@@ -531,7 +520,6 @@ namespace BanTayVang.API.Services.Impl
                     isFullyCorrect = correctChoiceIds.Count > 0 && correctChoiceIds.SetEquals(userChoiceIds);
                 }
 
-                // Tạo chuỗi hiển thị cho các lựa chọn của thí sinh
                 var userChoiceTexts = group
                     .Where(c => c.SelectedOptionId.HasValue && c.SelectedOption != null)
                     .OrderBy(c => c.SelectedOption!.OrderIndex)
@@ -539,7 +527,6 @@ namespace BanTayVang.API.Services.Impl
                     .ToList();
                 var userChoiceText = userChoiceTexts.Any() ? string.Join(", ", userChoiceTexts) : "";
 
-                // Tạo chuỗi hiển thị cho các đáp án đúng thực tế
                 var correctChoiceTexts = question.QuestionOptions
                     .Where(l => l.IsCorrect == true)
                     .OrderBy(l => l.OrderIndex)
@@ -616,10 +603,6 @@ namespace BanTayVang.API.Services.Impl
             };
         }
 
-
-        /// <summary>
-        /// Quản lý khoa đánh giá / nhận xét bài thi của thí sinh
-        /// </summary>
         public async Task<BaseResponseDto> EvaluateCandidateAsync(int examSubmissionId, string evaluation)
         {
             try
@@ -642,9 +625,6 @@ namespace BanTayVang.API.Services.Impl
 
         #endregion
 
-        /// <summary>
-        /// Lấy kết quả thi theo Kỳ thi
-        /// </summary>
         public async Task<BaseResponseDto<List<ExamResultDetailDto>>> GetResultsByExamCampaignAsync(int examCampaignId)
         {
             try
@@ -793,6 +773,4 @@ namespace BanTayVang.API.Services.Impl
         }
     }
 }
-
-
 

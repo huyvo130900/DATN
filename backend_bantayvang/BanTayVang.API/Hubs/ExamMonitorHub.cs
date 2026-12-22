@@ -6,18 +6,12 @@ using BanTayVang.API.Services.Interfaces;
 
 namespace BanTayVang.API.Hubs
 {
-    /// <summary>
-    /// SignalR Hub for real-time exam monitoring
-    /// - Supervisors can watch exam progress live
-    /// - Anti-cheat warnings are pushed in real-time
-    /// - Exam status changes are broadcast
-    /// </summary>
     [Authorize]
     public class ExamMonitorHub : Hub
     {
         private readonly ILogger<ExamMonitorHub> _logger;
         private readonly IExamCampaignService _examCampaignService;
-        private readonly IExamSubmissionRepository _examSubmissionRepository; // [FIX] để verify ownership
+        private readonly IExamSubmissionRepository _examSubmissionRepository;
 
         public ExamMonitorHub(ILogger<ExamMonitorHub> logger, IExamCampaignService examCampaignService,
             IExamSubmissionRepository examSubmissionRepository)
@@ -27,9 +21,6 @@ namespace BanTayVang.API.Hubs
             _examSubmissionRepository = examSubmissionRepository;
         }
 
-        /// <summary>
-        /// Supervisor joins monitoring room for a specific exam campaign
-        /// </summary>
         public async Task JoinCampaignMonitoring(int examCampaignId)
         {
             if (!DepartmentAuthHelper.IsAdmin(Context.User!) && !DepartmentAuthHelper.IsDeptManager(Context.User!))
@@ -48,22 +39,13 @@ namespace BanTayVang.API.Hubs
                 Context.ConnectionId, examCampaignId);
         }
 
-        /// <summary>
-        /// Leave monitoring room
-        /// </summary>
         public async Task LeaveCampaignMonitoring(int examCampaignId)
         {
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"campaign-{examCampaignId}");
         }
 
-        /// <summary>
-        /// Student joins their exam session room
-        /// </summary>
         public async Task JoinExamSession(int examSubmissionId)
         {
-            // [FIX] Trước đây không check gì cả -> bất kỳ user nào đăng nhập cũng join được group
-            // "session-{id}" của người khác, có thể nhận được ForceSubmitTriggered dành cho người khác
-            // (rò rỉ tín hiệu, tuy không phải thông tin nhạy cảm nhưng vẫn là lỗi kiểm soát truy cập).
             var callerId = DepartmentAuthHelper.GetUserId(Context.User!);
             if (callerId == null)
                 throw new HubException("Không xác định được người dùng.");
@@ -75,9 +57,6 @@ namespace BanTayVang.API.Hubs
             await Groups.AddToGroupAsync(Context.ConnectionId, $"session-{examSubmissionId}");
         }
 
-        /// <summary>
-        /// Student sends heartbeat (proves they're still active)
-        /// </summary>
         public async Task SendHeartbeat(int examSubmissionId)
         {
             await Clients.Group("exam-monitor-all").SendAsync("StudentHeartbeat", new
@@ -88,9 +67,6 @@ namespace BanTayVang.API.Hubs
             });
         }
 
-        /// <summary>
-        /// Join global monitoring (all exams)
-        /// </summary>
         public async Task JoinGlobalMonitoring()
         {
             if (!DepartmentAuthHelper.IsAdmin(Context.User!))
@@ -111,9 +87,6 @@ namespace BanTayVang.API.Hubs
         }
     }
 
-    /// <summary>
-    /// Service to push notifications through SignalR from anywhere in the app
-    /// </summary>
     public interface IExamMonitorNotifier
     {
         Task NotifyCheatingWarning(int examCampaignId, int examSubmissionId, string username, string warningType, string description, int warningCount);

@@ -24,7 +24,6 @@ export function StatisticsPage() {
   const [isLoadingExamCampaignStats, setIsLoadingKyThiStats] = useState(false)
 
   useEffect(() => {
-     
     loadDashboard()
   }, [])
 
@@ -47,7 +46,6 @@ export function StatisticsPage() {
       if (dashRes.data.success && dashRes.data.data) setDashboard(dashRes.data.data)
       if (examCampaignRes.data.success && examCampaignRes.data.data) setExamCampaigns(examCampaignRes.data.data)
     } catch {
-      // silent
     } finally {
       setIsLoading(false)
     }
@@ -59,7 +57,6 @@ export function StatisticsPage() {
       const res = await statisticsApi.getKyThiStatistics(id)
       if (res.data.success && res.data.data) setKyThiStats(res.data.data)
     } catch {
-      // silent
     } finally {
       setIsLoadingKyThiStats(false)
     }
@@ -112,7 +109,6 @@ export function StatisticsPage() {
         }
       />
 
-      {/* Global stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <StatCard icon={Users} label="Người dùng" value={dashboard.totalUsers} sub={`${dashboard.activeUsers} hoạt động`} bgColor="bg-primary/10" color="text-primary" />
         <StatCard icon={FileQuestion} label="Câu hỏi" value={dashboard.totalQuestions} bgColor="bg-success/10" color="text-success" />
@@ -121,7 +117,6 @@ export function StatisticsPage() {
         <StatCard icon={AlertTriangle} label="Cảnh báo GTC" value={dashboard.totalCheatingWarnings} bgColor="bg-warning/15" color="text-warning-text" />
       </div>
 
-      {/* Average + Progress */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="p-5 text-center">
           <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Điểm trung bình hệ thống</p>
@@ -166,7 +161,6 @@ export function StatisticsPage() {
         </Card>
       </div>
 
-      {/* Per-exam statistics */}
       <Card className="p-0 overflow-hidden">
         <div className="p-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -202,7 +196,6 @@ export function StatisticsPage() {
 
         {selectedExamCampaignId && !isLoadingExamCampaignStats && examCampaignStats && (
           <div className="p-5 space-y-5">
-            {/* Exam summary stats */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
                 { label: 'Thí sinh tham gia', value: examCampaignStats.totalParticipants, cls: 'text-foreground/80' },
@@ -217,7 +210,6 @@ export function StatisticsPage() {
               ))}
             </div>
 
-            {/* Pass/fail bar */}
             <div className="bg-muted rounded-xl p-4 border border-border">
               <div className="flex justify-between text-sm mb-2">
                 <span className="text-success font-medium">Đạt: {examCampaignStats.passCount}</span>
@@ -233,7 +225,6 @@ export function StatisticsPage() {
               )}
             </div>
 
-            {/* Score distribution chart */}
             {examCampaignStats.scoreDistribution.length > 0 && (
               <div>
                 <h3 className="text-sm font-semibold text-foreground/90 mb-3">Phân phối điểm</h3>

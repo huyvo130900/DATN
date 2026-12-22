@@ -32,20 +32,17 @@ export function DepartmentsPage() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
 
-  // Form tạo/sửa khoa
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [editing, setEditing] = useState<DepartmentDto | null>(null)
   const [form, setForm] = useState({ deptCode: '', departmentName: '', description: '', status: true })
 
-  // Dialog gán quản lý
   const [assignTarget, setAssignTarget] = useState<DepartmentDto | null>(null)
   const [deptManagers, setDeptManagers] = useState<UserDto[]>([])
   const [loadingManagers, setLoadingManagers] = useState(false)
   const [selectedManagerId, setSelectedManagerId] = useState<number | null>(null)
   const [assigning, setAssigning] = useState(false)
 
-  // ✨ Import Excel
   const [importing, setImporting] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
   const [importResult, setImportResult] = useState<{
@@ -54,7 +51,6 @@ export function DepartmentsPage() {
     errors: string[]
   } | null>(null)
 
-  // Phân trang
   const [page, setPage] = useState(1)
   const [pageSize] = useState(10)
   const [totalPages, setTotalPages] = useState(1)
@@ -151,7 +147,6 @@ export function DepartmentsPage() {
     }
   }
 
-  // ✨ Download template
   async function handleDownloadTemplate() {
     try {
       const response = await departmentApi.downloadImportTemplate()
@@ -166,7 +161,6 @@ export function DepartmentsPage() {
     }
   }
 
-  // ✨ Import từ Excel
   async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -184,7 +178,6 @@ export function DepartmentsPage() {
       })
       load()
     } catch (err: any) {
-      // Thử lấy chi tiết lỗi từ response body (created/skipped/errors)
       const errData = (err as { response?: { data?: { created?: number; skipped?: number; errors?: string[]; message?: string } } })?.response?.data
       if (errData && (errData.errors?.length || errData.created !== undefined)) {
         setImportResult({
@@ -198,7 +191,6 @@ export function DepartmentsPage() {
       }
     } finally {
       setImporting(false)
-      // Reset input để có thể chọn lại cùng file
       if (importRef.current) importRef.current.value = ''
     }
   }
@@ -213,11 +205,9 @@ export function DepartmentsPage() {
             <Button variant="outline" size="sm" onClick={() => load(1)}>
               <RefreshCw className="h-4 w-4 mr-1" /> Làm mới
             </Button>
-            {/* ✨ Template download */}
             <Button variant="outline" size="sm" onClick={handleDownloadTemplate} title="Tải file mẫu Excel nhập khoa">
               <Download className="h-4 w-4 mr-1 text-success" /> Tải file mẫu
             </Button>
-            {/* ✨ Import Excel */}
             <Button
               variant="outline" size="sm"
               disabled={importing}
@@ -241,8 +231,6 @@ export function DepartmentsPage() {
         }
       />
 
-
-      {/* Search */}
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -252,7 +240,6 @@ export function DepartmentsPage() {
         <Button variant="outline" onClick={() => load(1)}>Tìm</Button>
       </div>
 
-      {/* ===== Form Tạo/Sửa Khoa ===== */}
       <Dialog open={showForm} onOpenChange={(o) => { if (!submitting) setShowForm(o) }}>
         <DialogContent className="max-w-md">
             <DialogTitle className="text-lg font-semibold">{editing ? 'Cập nhật Khoa' : 'Thêm Khoa mới'}</DialogTitle>
@@ -287,7 +274,6 @@ export function DepartmentsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ===== Dialog Gán Quản lý ===== */}
       <Dialog open={!!assignTarget} onOpenChange={(o) => { if (!o && !assigning) setAssignTarget(null) }}>
         {assignTarget && (
           <DialogContent className="max-w-md">
@@ -350,7 +336,6 @@ export function DepartmentsPage() {
         )}
       </Dialog>
 
-      {/* ===== Table ===== */}
       {loading ? (
         <div className="space-y-2 rounded-xl border border-border overflow-hidden p-2">
           {[1, 2, 3].map((i) => (
@@ -438,7 +423,6 @@ export function DepartmentsPage() {
         </TableContainer>
       )}
 
-      {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between mt-4 bg-card p-4 rounded-xl border border-border">
           <p className="text-sm text-muted-foreground">
@@ -468,11 +452,9 @@ export function DepartmentsPage() {
         </div>
       )}
 
-      {/* ===== Dialog Kết quả Import ===== */}
       <Dialog open={!!importResult} onOpenChange={(o) => !o && setImportResult(null)}>
         {importResult && (
           <DialogContent className="max-w-md p-0 gap-0 flex flex-col max-h-[90vh] overflow-hidden" hideClose>
-            {/* Header */}
             <div className="flex items-center justify-between p-4 border-b shrink-0 bg-muted/50">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-5 w-5 text-success" />
@@ -485,7 +467,6 @@ export function DepartmentsPage() {
               </DialogClose>
             </div>
 
-            {/* Content body */}
             <div className="p-5 space-y-4 overflow-y-auto flex-1">
               <Alert
                 variant={importResult.failed === 0 ? 'success' : 'warning'}
@@ -519,7 +500,6 @@ export function DepartmentsPage() {
               </Alert>
             </div>
 
-            {/* Footer */}
             <div className="flex justify-end p-4 border-t shrink-0 bg-muted/50">
               <Button onClick={() => setImportResult(null)}>Đóng</Button>
             </div>
@@ -527,7 +507,6 @@ export function DepartmentsPage() {
         )}
       </Dialog>
 
-      {/* ✨ Import hint */}
       <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted rounded-lg px-4 py-2.5 border border-dashed border-border">
         <FileSpreadsheet className="h-4 w-4 shrink-0" />
         <span>

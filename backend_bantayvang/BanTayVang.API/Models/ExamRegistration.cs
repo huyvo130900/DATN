@@ -40,7 +40,7 @@ public partial class ExamRegistration
     public string? ExamPurpose { get; set; }
 
     [MaxLength(50)]
-    public string Status { get; set; } = "Pending"; // Pending, Approved, Rejected
+    public string Status { get; set; } = "Pending";
 
     public DateTime RegistrationDate { get; set; } = DateTime.UtcNow.AddHours(7);
 

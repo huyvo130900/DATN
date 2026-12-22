@@ -10,16 +10,13 @@ export const createExamSchema = z.object({
   durationMinutes: z.number().min(1, 'Tối thiểu 1 phút').max(1008000, 'Tối đa 1008000 phút').optional(),
   startTime: z.string().optional().or(z.literal('')),
   status: z.string().optional(),
-  // Cấu hình câu hỏi random từ ngân hàng
   department: z.string().min(1, 'Vui lòng chọn khoa/phòng').optional().or(z.literal('')),
   randomQuestionCount: z.number().min(1, 'Số câu phải >= 1').max(200, 'Tối đa 200 câu').optional(),
-  // Legacy
   questionIds: z.array(z.number()),
   examCampaignId: z.preprocess(
     (val) => val === '' || val === null || val === undefined || Number.isNaN(Number(val)) ? undefined : Number(val),
     z.number({ message: 'Vui lòng chọn kỳ thi' }).min(1, 'Vui lòng chọn kỳ thi')
   ),
-  // Số câu đúng tối thiểu để đạt
   minPassQuestions: z.preprocess(
     (val) => val === '' || val === null || val === undefined ? null : Number(val),
     z.number().int('Phải là số nguyên').min(0, 'Không được âm').nullable().optional()

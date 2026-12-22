@@ -12,10 +12,6 @@ using Microsoft.Extensions.Logging;
 
 namespace BanTayVang.API.Services.Impl
 {
-    /// <summary>
-    /// Main exam service implementing SOLID principles with segregated responsibilities
-    /// Acts as a facade for specialized exam services
-    /// </summary>
     public class ExamService : IExamService
     {
         private readonly IExamManagementService _managementService;
@@ -70,7 +66,6 @@ namespace BanTayVang.API.Services.Impl
         public async Task<BaseResponseDto<List<ExamPaperDto>>> GetAllExamsAsync(string? status = null, string? department = null)
         {
             var result = await _managementService.GetAllExamsAsync(status);
-            // Apply department filter in-memory if department provided
             if (result.Success && result.Data != null && !string.IsNullOrEmpty(department))
                 result.Data = result.Data.Where(d => d.Department == department).ToList();
             return result;
@@ -133,9 +128,6 @@ namespace BanTayVang.API.Services.Impl
 
         #region My Results (THÊM MỚI)
 
-        /// <summary>
-        /// Lấy danh sách bài thi đã hoàn thành của user hiện tại
-        /// </summary>
         public async Task<BaseResponseDto<List<ExamSubmissionDto>>> GetMyResultsAsync(int userId)
         {
             try
@@ -204,8 +196,6 @@ namespace BanTayVang.API.Services.Impl
                     if (!campaignExists)
                         return new BaseResponseDto<List<DTOs.AntiCheat.ActiveStudentMonitorDto>> { Success = false, Message = "Không tìm thấy kỳ thi" };
 
-                    // A campaign can now be scoped to 1-n departments (ExamCampaignDepartments)
-                    // instead of one - check membership there instead of the old DepartmentId column.
                     var isLinkedToMyDept = await _context.Set<ExamCampaignDepartment>()
                         .AnyAsync(kd => kd.ExamCampaignId == examCampaignId && kd.DepartmentId == myDeptId.Value);
                     if (!isLinkedToMyDept)
@@ -267,11 +257,6 @@ namespace BanTayVang.API.Services.Impl
                         };
                     }
 
-                    // [FIX] Race condition: đọc WarningCount, +1 rồi UpdateAsync (read-modify-write) có thể
-                    // mất dữ liệu nếu thí sinh đổi tab liên tục -> nhiều request chạm cùng lúc, request sau
-                    // ghi đè request trước dựa trên giá trị cũ. Chuyển sang ExecuteUpdateAsync để DB tự cộng
-                    // dồn nguyên tử (tương đương UPDATE ... SET WarningCount = WarningCount + 1), không cần
-                    // đọc giá trị cũ vào bộ nhớ trước.
                     if (warningType == "FULLSCREEN_EXIT")
                     {
                         await _context.ExamSubmissions
@@ -289,30 +274,26 @@ namespace BanTayVang.API.Services.Impl
                                 e => (e.WarningCount ?? 0) + 1));
                     }
 
-                    // Đọc lại giá trị thật vừa ghi (không dùng examSubmission.WarningCount trong bộ nhớ nữa
-                    // vì có thể đã lỗi thời so với DB do request khác chạy song song).
                     examSubmission.WarningCount = await _context.ExamSubmissions
                         .Where(e => e.Id == examSubmissionId)
                         .Select(e => e.WarningCount)
                         .FirstOrDefaultAsync();
                 }
 
-                // OWASP A09: Security Logging - Enhanced security event logging
                 var warning = new CheatWarning
                 {
                     ExamSubmissionId = examSubmissionId,
                     WarningType = warningType,
-                    Description = SanitizeInput(description), // OWASP A03: Injection prevention
+                    Description = SanitizeInput(description),
                     ActionTime = DateTime.UtcNow.AddHours(7)
                 };
 
                 await _cheatWarningRepository.AddAsync(warning);
 
-                // Log to security service for centralized monitoring
                 await _securityService.LogSecurityEventAsync(
                     $"SUSPICIOUS_ACTIVITY_{warningType}",
                     description,
-                    null, // Will be extracted from session
+                    null,
                     DetermineSeverityLevel(warningType));
 
                 if (examSubmission != null && examSubmission.ExamCampaignId.HasValue)
@@ -327,7 +308,7 @@ namespace BanTayVang.API.Services.Impl
                         examSubmission.WarningCount ?? 0);
                 }
 
-                const int maxCheatingWarnings = 6; // đồng bộ với MAX_CHEATING_WARNINGS bên FE (lib/constants.ts)
+                const int maxCheatingWarnings = 6;
                 if (examSubmission != null &&
                     (warningType == "FULLSCREEN_EXIT" || (examSubmission.WarningCount ?? 0) > maxCheatingWarnings))
                 {
@@ -389,9 +370,6 @@ namespace BanTayVang.API.Services.Impl
 
         #region Private Helper Methods
 
-        /// <summary>
-        /// Determine security event severity based on warning type
-        /// </summary>
         private string DetermineSeverityLevel(string warningType)
         {
             return warningType.ToUpperInvariant() switch
@@ -407,9 +385,6 @@ namespace BanTayVang.API.Services.Impl
             };
         }
 
-        /// <summary>
-        /// OWASP A03: Injection - Sanitize input to prevent XSS and injection attacks
-        /// </summary>
         private string SanitizeInput(string input)
         {
             if (string.IsNullOrEmpty(input))
@@ -442,7 +417,6 @@ namespace BanTayVang.API.Services.Impl
                 if (examPaper == null)
                     return BaseResponseDto<ExamPreviewDto>.FailureResult("Không tìm thấy đề thi");
 
-                // Shuffle mỗi lần preview để Reload tạo ra bản in khác nhau
                 var rng = new Random();
 
                 var preview = new ExamPreviewDto
@@ -454,7 +428,6 @@ namespace BanTayVang.API.Services.Impl
                     Status = examPaper.Status,
                     Department = examPaper.Department,
                     IsResultPublished = examPaper.IsResultPublished,
-                    // Shuffle thứ tự câu hỏi
                     Questions = examPaper.ExamPaperQuestions
                         .OrderBy(_ => rng.Next())
                         .Select(dc => new QuestionPreviewDto
@@ -463,7 +436,6 @@ namespace BanTayVang.API.Services.Impl
                             Content = dc.Question?.Content,
                             ImageUrl = dc.Question?.ImageUrl,
                             ChuDe = null,
-                            // Shuffle thứ tự đáp án
                             QuestionOptions = dc.Question?.QuestionOptions
                                 .OrderBy(_ => rng.Next())
                                 .Select(lc => new ChoicePreviewDto
@@ -475,7 +447,6 @@ namespace BanTayVang.API.Services.Impl
                         }).ToList()
                 };
 
-                // If no questions in ExamPaperQuestion (random pool exam), fetch from Department pool
                 if (!preview.Questions.Any() && !string.IsNullOrEmpty(examPaper.Department))
                 {
                     var allPoolQuestions = await _context.Questions
@@ -484,7 +455,6 @@ namespace BanTayVang.API.Services.Impl
                         .Where(c => c.Department == examPaper.Department && c.IsDeleted != true)
                         .ToListAsync();
 
-                    // Shuffle ngẫu nhiên mỗi lần preview (dùng lại rng ở trên), lọc trùng lặp theo nội dung câu hỏi
                     var poolQuestions = allPoolQuestions
                         .GroupBy(q => q.Content?.Trim().ToLower() ?? "")
                         .Select(g => g.First())
@@ -515,7 +485,6 @@ namespace BanTayVang.API.Services.Impl
                 return BaseResponseDto<ExamPreviewDto>.FailureResult("Lỗi khi lấy preview đề thi");
             }
         }
-
     }
 }
 

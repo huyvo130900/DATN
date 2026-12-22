@@ -12,7 +12,6 @@ export function Header({ onMenuToggle }: { onMenuToggle?: () => void }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { user } = useAppSelector((state) => state.auth)
-  // Số chưa đọc + poll 60s + lắng nghe event realtime: dùng hook chung với student-layout
   const { unreadCount, refresh: refreshUnreadCount } = useUnreadNotificationCount()
 
   const navigateToNotifications = useCallback(() => {
@@ -24,14 +23,12 @@ export function Header({ onMenuToggle }: { onMenuToggle?: () => void }) {
     }
   }, [user, navigate])
 
-  // Bấm vào toast thông báo realtime -> mở trang thông báo đúng theo vai trò
   useEffect(() => {
     const handleNotificationClick = () => navigateToNotifications()
     window.addEventListener('notification:click', handleNotificationClick)
     return () => window.removeEventListener('notification:click', handleNotificationClick)
   }, [navigateToNotifications])
 
-  // Rời trang thông báo thì đếm lại (vừa đọc xong thì số phải giảm)
   useEffect(() => {
     if (!location.pathname.includes('notifications')) {
       refreshUnreadCount()
@@ -45,15 +42,10 @@ export function Header({ onMenuToggle }: { onMenuToggle?: () => void }) {
 
   const displayName = user?.fullName || user?.username || 'User'
   const displayRole = user?.roleName || user?.role || ''
-  // BUG FIX: the old dept-manager-layout.tsx mobile topbar always showed the department name next
-  // to the logo, even on narrow screens. After consolidating onto this shared Header (which hides
-  // the greeting/role badge below `sm:`), a DeptManager on mobile had no way to see which department
-  // they were managing without opening the sidebar drawer. Surface it here too, unconditionally.
   const isDeptManagerRole = displayRole === 'DeptManager' || displayRole === 'Quản lý Khoa'
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card px-4 sm:px-6 shadow-sm">
-      {/* Logo + greeting */}
       <div className="flex items-center gap-2 sm:gap-4">
         <Button
           variant="ghost"
@@ -90,7 +82,6 @@ export function Header({ onMenuToggle }: { onMenuToggle?: () => void }) {
 
         <ThemeToggle />
 
-        {/* Notification bell */}
         <Button
           variant="ghost"
           size="icon"

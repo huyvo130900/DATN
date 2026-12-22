@@ -11,19 +11,12 @@ interface AppShellProps {
   departmentLabel?: string
 }
 
-/**
- * Khung layout dùng chung cho Admin và DeptManager - trước đây 2 layout này copy-paste
- * ~90% JSX sidebar/header của nhau (dept-manager-layout.tsx tự dựng lại <aside> + mobile
- * header riêng thay vì tái dùng Sidebar/Header). Khác biệt giữa 2 vai trò giờ chỉ còn là
- * dữ liệu (menu, subtitle, tên khoa) truyền qua props, không phải code lặp lại.
- */
 export function AppShell({ items, subtitle, departmentLabel }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
     <div className="min-h-screen bg-background flex">
-      {/* Backdrop for mobile */}
       {mobileOpen && (
         <div
           className="fixed inset-0 bg-black/40 z-30 md:hidden backdrop-blur-xs transition-opacity duration-300"

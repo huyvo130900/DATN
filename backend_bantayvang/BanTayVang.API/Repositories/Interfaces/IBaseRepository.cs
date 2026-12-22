@@ -9,11 +9,6 @@ namespace BanTayVang.API.Repositories.Interfaces
         Task<PagedResultDto<T>> GetPagedAsync(int pageNumber, int pageSize);
         Task<T> AddAsync(T entity);
 
-        /// <summary>
-        /// Chèn nhiều entity trong MỘT lần SaveChanges (1 round-trip thay vì N).
-        /// Dùng thay cho việc gọi AddAsync trong vòng lặp - AddAsync commit ngay mỗi dòng,
-        /// nên chèn N dòng tạo N transaction riêng (xem BaseRepository.AddAsync).
-        /// </summary>
         Task<IReadOnlyList<T>> AddRangeAsync(IEnumerable<T> entities);
         Task<T> UpdateAsync(T entity);
         Task<bool> DeleteAsync(int id);

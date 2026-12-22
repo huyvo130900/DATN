@@ -13,18 +13,9 @@ function ThemedToaster() {
   return <Toaster theme={theme} position="top-right" richColors closeButton />
 }
 
-// FIX: Khi reload trang, accessToken còn trong localStorage nhưng user=null
-// → gọi fetchCurrentUser để khôi phục user (kể cả role) từ server
 function AuthInitializer({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch()
   const { accessToken, user } = useAppSelector((state) => state.auth)
-  // BUG FIX: children (the whole router, including every ProtectedRoute) used to render
-  // immediately while this fetch was still in flight. During that window isAuthenticated was
-  // already true (derived from the token alone) but user was still null, and ProtectedRoute's
-  // role check is skipped entirely when user is null (`allowedRoles && user`) - so a Student
-  // pasting an /admin/... URL would briefly mount the admin page (and fire its data calls,
-  // which the backend correctly rejects) before the role became known and it redirected away.
-  // Gate rendering on this fetch actually settling first.
   const [checkingAuth, setCheckingAuth] = useState(!!accessToken && !user)
 
   useEffect(() => {

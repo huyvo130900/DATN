@@ -49,7 +49,6 @@ export function ExamResultsTable({
       sortDir === 'asc' ? <ChevronUp className="h-3.5 w-3.5 inline ml-0.5" /> : <ChevronDown className="h-3.5 w-3.5 inline ml-0.5" />
     ) : <ChevronDown className="h-3.5 w-3.5 inline ml-0.5 opacity-30" />
 
-  // Group attempts by candidate
   const groupedCandidates = useMemo(() => {
     const map: Record<string, ExamResultDetailDto[]> = {}
     results.forEach((r) => {
@@ -61,7 +60,6 @@ export function ExamResultsTable({
     })
 
     return Object.entries(map).map(([key, attempts]) => {
-      // Sort attempts ascending by examSubmissionId so attempts[0] is the 1st attempt
       const sortedAttempts = [...attempts].sort((a, b) => a.examSubmissionId - b.examSubmissionId)
       return {
         userKey: key,
@@ -70,7 +68,6 @@ export function ExamResultsTable({
     })
   }, [results])
 
-  // Get currently selected attempt for each candidate
   const candidatesWithSelectedAttempt = useMemo(() => {
     return groupedCandidates.map((c) => {
       let selectedAttempt = c.attempts.find((a) => a.examSubmissionId === selectedexamSubmissionIdByUser[c.userKey])
@@ -84,7 +81,6 @@ export function ExamResultsTable({
     })
   }, [groupedCandidates, selectedexamSubmissionIdByUser])
 
-  // Filter and sort candidates based on their selected attempt
   const filteredAndSortedCandidates = useMemo(() => {
     let data = [...candidatesWithSelectedAttempt]
     if (search) {
@@ -125,7 +121,6 @@ export function ExamResultsTable({
 
   return (
     <div className="space-y-3">
-      {/* Search */}
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <input
@@ -266,17 +261,8 @@ export function ExamResultsTable({
 
                   <TableCell className="text-center">
                     {(() => {
-                      // BUG FIX (round 8): the actual fraud auto-terminate threshold is
-                      // warningCount > MAX_CHEATING_WARNINGS everywhere else (ExamService.cs,
-                      // use-anti-cheat.ts, student-monitor-card.tsx) - using >= here marked exactly
-                      // 6 warnings as "Không đạt" even though nothing in the live system ever
-                      // treated 6 warnings as over the line.
                       const fraudFail = (r.warningCount ?? 0) > MAX_CHEATING_WARNINGS
                       const minCorrect = r.minPassQuestions ?? null
-                      // BUG FIX: minCorrect === null lam scoreFail=false -> passed=true, nen mot bai
-                      // 0/20 cau dung van hien "Dat" khi ky thi/de thi khong cau hinh nguong (ca
-                      // 33/33 ExamPaper trong DB deu de trong). Khong co nguong thi khong ket luan
-                      // duoc - hien "chua xac dinh". Gian lan qua nguong van la "Khong dat" nhu truoc.
                       if (!fraudFail && minCorrect === null) {
                         return (
                           <Badge variant="neutral" title="Kỳ thi/đề thi chưa cấu hình số câu đúng tối thiểu để đạt">

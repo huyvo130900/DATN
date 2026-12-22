@@ -4,13 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.BackgroundJobs
 {
-    /// <summary>
-    /// Background job tự động công bố điểm khi đề thi hết hạn.
-    /// Logic: ExamPaper.Status = 'Active' VÀ StartTime + DurationMinutes đã qua
-    /// VÀ tất cả bài thi đã Completed/AutoSubmitted VÀ IsResultPublished = false
-    /// → tự động set IsResultPublished = true.
-    /// Chạy mỗi 2 phút.
-    /// </summary>
     public class AutoPublishExpiredExamsJob : BackgroundService
     {
         private readonly IServiceScopeFactory _scopeFactory;
@@ -58,15 +51,9 @@ namespace BanTayVang.API.BackgroundJobs
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<BanTayVangDbContext>();
 
-            // `now` (fake-VN convention) is kept for stamping PublishedAt below, to stay consistent
-            // with how PublishedAt/IndividualPublishedAt are set elsewhere (DepartmentController.cs,
-            // GradingController.cs). ExamCampaign.EndTime, however, is stored as TRUE UTC (set via the
-            // frontend's .toISOString()), so the expiry comparison below must use real UTC "now" -
-            // comparing it against the fake-VN `now` made this job fire ~7 hours late/early.
             var now = DateTime.UtcNow.AddHours(7);
             var nowUtc = DateTime.UtcNow;
 
-            // Lấy các Đề thi đang hoạt động có Kỳ thi liên kết đã hết hạn, chưa công bố
             var candidates = await db.ExamPapers
                 .Include(d => d.ExamCampaign)
                 .Where(d => d.IsResultPublished == false
@@ -80,7 +67,6 @@ namespace BanTayVang.API.BackgroundJobs
 
             foreach (var examPaper in candidates)
             {
-                // Kiểm tra còn bài thi nào đang InProgress thuộc đề thi này không
                 bool hasInProgress = await db.ExamSubmissions
                     .AnyAsync(b => b.ExamPaperId == examPaper.Id && b.Status == "InProgress", ct);
 
@@ -104,7 +90,6 @@ namespace BanTayVang.API.BackgroundJobs
                     continue;
                 }
 
-                // Công bố điểm cho đề thi này
                 examPaper.IsResultPublished = true;
                 examPaper.PublishedAt = now;
                 published++;

@@ -23,10 +23,8 @@ export interface CreateExamPaperDto {
   durationMinutes: number
   startTime?: string
   status?: string
-  // Mới: chọn câu hỏi theo khoa + số câu random
   department?: string
   randomQuestionCount?: number
-  // Legacy: chọn tay (không dùng nữa nhưng giữ tương thích)
   questionIds: number[]
   examCampaignId?: number
   minPassQuestions?: number | null
@@ -45,9 +43,7 @@ export interface ExamAssignmentDto {
   extraMinutes: number | null
   isActive: boolean
   note: string | null
-  // Trạng thái bài thi
-  status: string  // Pending | InProgress | Completed | AutoSubmitted
-  // Kết quả nếu đã thi xong
+  status: string
   examSubmissionId: number | null
   diemSo: number | null
   totalScore: number | null
@@ -73,7 +69,6 @@ export interface ExtendExamTimeDto {
   reason?: string
 }
 
-// Extended assignment type with exam session info (legacy, kept for compatibility)
 export interface MyExamDto {
   id: number
   examId: number

@@ -9,7 +9,6 @@ namespace BanTayVang.API.DTOs.Exam
         public string? Status { get; set; }
         public DateTime? SubmitTime { get; set; }
 
-        // Điểm tự tính: (CorrectAnswers * 10.0 / TotalQuestions)
         public double? TotalScore { get; set; }
         public double? CalculatedScore => TotalQuestions > 0 ? Math.Round((CorrectAnswers ?? 0) * 10.0 / TotalQuestions!.Value, 2) : TotalScore;
 
@@ -17,17 +16,14 @@ namespace BanTayVang.API.DTOs.Exam
         public int? TotalQuestions { get; set; }
         public int? TotalWarnings { get; set; }
 
-        // Thông tin đề thi
         public string? ExamPaperName { get; set; }
         public string? ExamPaperCode { get; set; }
         public int? DurationMinutes { get; set; }
         public DateTime? StartTime { get; set; }
-        public int? RemainingTimeSeconds { get; set; } // giây
+        public int? RemainingTimeSeconds { get; set; }
 
-        // Công bố kết quả
         public bool IsResultPublished { get; set; } = false;
 
-        // Kết quả đạt/không đạt (backend tính)
         public bool? Pass { get; set; }
     }
 }

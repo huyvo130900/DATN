@@ -19,7 +19,6 @@ import { Pill, PillGroup } from '@/components/ui/pill'
 import { Card } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-// Imports from exams feature
 import { ExamTable } from '@/features/exams/components/exam-table'
 import { ExamFormDialog } from '@/features/exams/components/exam-form-dialog'
 import { AssignUsersDialog } from '@/features/exams/components/assign-users-dialog'
@@ -29,7 +28,6 @@ import { departmentApi } from '@/features/departments/api'
 import type { ExamPaperDto } from '@/features/exams/types'
 import type { CreateExamFormData } from '@/features/exams/schemas'
 import { GradingPage } from '@/features/grading/pages/grading-page'
-
 
 export function KyThiPage() {
   const navigate = useNavigate()
@@ -51,18 +49,12 @@ export function KyThiPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [examSearchQuery, setExamSearchQuery] = useState('')
 
-
-  // Detail view state
-  // BUG FIX: derive from examCampaigns by id instead of holding a separate copy of the object -
-  // editing/changing status of the campaign used to refresh `examCampaigns` but leave this stale,
-  // so the open detail view kept showing the old name/status until the user left and re-entered.
   const [selectedKyThiId, setSelectedKyThiId] = useState<number | null>(null)
   const selectedKyThi = selectedKyThiId != null ? examCampaigns.find((k) => k.id === selectedKyThiId) ?? null : null
   const [exams, setExams] = useState<ExamPaperDto[]>([])
   const [loadingExams, setLoadingExams] = useState(false)
   const [examFormOpen, setExamFormOpen] = useState(false)
 
-  // Dialog states for Exam operations
   const [assignOpen, setAssignOpen] = useState(false)
   const [selectedExam, setSelectedExam] = useState<ExamPaperDto | null>(null)
   const [previewExam, setPreviewExam] = useState<ExamPaperDto | null>(null)
@@ -75,12 +67,6 @@ export function KyThiPage() {
     dispatch(fetchActiveExams())
   }, [dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // BUG FIX: used to pass filterStatus to the API (server-side filter). If an admin opened a
-  // campaign's detail view and changed ITS status to something that no longer matched the active
-  // filter, the refetch would drop it out of examCampaigns entirely - since selectedKyThi is
-  // derived from examCampaigns, the detail view would vanish and silently bounce back to the list.
-  // Fetching everything once and filtering status client-side (like khoaFilter/searchQuery already
-  // do below) keeps the open campaign present regardless of the filter.
   async function loadKyThis() {
     setIsLoading(true)
     try {
@@ -89,7 +75,6 @@ export function KyThiPage() {
         setExamCampaigns(response.data.data)
       }
     } catch {
-      // silent
     } finally {
       setIsLoading(false)
     }
@@ -100,18 +85,15 @@ export function KyThiPage() {
     try {
       const res = await examsApiExtended.getAll()
       if (res.data.success && res.data.data) {
-        // Lọc các đề thi có ExamCampaignId khớp với kỳ thi hiện tại
         const filtered = res.data.data.filter((e) => e.examCampaignId === examCampaignId)
         setExams(filtered)
       }
     } catch {
-      // silent
     } finally {
       setLoadingExams(false)
     }
   }
 
-  // ---- KY THI CRUD ----
   const handleOpenCreate = () => { setEditingKyThi(null); setFormOpen(true) }
   const handleOpenEdit = (examCampaign: ExamCampaignDto) => { setEditingKyThi(examCampaign); setFormOpen(true) }
 
@@ -175,7 +157,6 @@ export function KyThiPage() {
     loadExamsForKyThi(examCampaign.id)
   }
 
-  // ---- EXAM CRUD & HANDLERS ----
   async function handleToggleStatus(exam: ExamPaperDto) {
     const isActive = exam.status === 'Active'
     const newStatus = isActive ? 'Inactive' : 'Active'
@@ -268,23 +249,18 @@ export function KyThiPage() {
     }
   }
 
-  // Lọc theo trạng thái (client-side - xem BUG FIX ở loadKyThis phía trên)
   const statusFilteredKyThis = filterStatus
     ? examCampaigns.filter((k) => k.status === filterStatus)
     : examCampaigns
 
-  // Scope: DeptManager chỉ thấy kỳ thi có khoa mình quản lý trong danh sách khoa của kỳ thi
-  // (1 kỳ thi giờ có thể gán cho 1-n khoa qua departmentIds thay vì đúng 1 khoa)
   const scopedKyThis = isDeptManager && currentUser?.deptManagerDeptId
     ? statusFilteredKyThis.filter((k) => k.departmentIds.includes(currentUser.deptManagerDeptId!))
     : statusFilteredKyThis
 
-  // Danh sách khoa duy nhất cho tab admin
   const khoaList = isAdmin
     ? Array.from(new Set(examCampaigns.flatMap((k) => k.departmentNames))).sort()
     : []
 
-  // Áp filter khoa (admin)
   const khoaFiltered = isAdmin && khoaFilter
     ? scopedKyThis.filter((k) => k.departmentNames.includes(khoaFilter))
     : scopedKyThis
@@ -301,8 +277,6 @@ export function KyThiPage() {
     e.examPaperCode?.toLowerCase().includes(examSearchQuery.toLowerCase())
   )
 
-
-  // ---- DETAIL VIEW ----
   if (selectedKyThi) {
     if (statsExam) {
       return (
@@ -359,7 +333,6 @@ export function KyThiPage() {
           </div>
         </div>
 
-        {/* Exams list & Management */}
         <Card className="p-0 overflow-hidden mb-6">
           <div className="flex items-center justify-between p-5 border-b border-border bg-muted/40">
             <div>
@@ -463,7 +436,6 @@ export function KyThiPage() {
     )
   }
 
-  // ---- LIST VIEW ----
   return (
     <div>
       <PageHeader
@@ -490,7 +462,6 @@ export function KyThiPage() {
         }
       />
 
-      {/* ===== ADMIN: Tab lọc theo Khoa ===== */}
       {isAdmin && khoaList.length > 0 && (
         <PillGroup className="mb-4">
           <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -498,10 +469,6 @@ export function KyThiPage() {
             Tất cả ({scopedKyThis.length})
           </Pill>
           {khoaList.map((khoa) => {
-            // BUG FIX: tab badge count still compared organizedBy (free-text) while the tabs
-            // themselves and khoaFiltered were already migrated to departmentNames - a multi-
-            // department campaign matched by the filter (kt.departmentNames.includes) showed
-            // a wrong (usually 0) count next to the tab that lists it.
             const count = scopedKyThis.filter((k) => k.departmentNames.includes(khoa)).length
             return (
               <Pill key={khoa} active={khoaFilter === khoa} onClick={() => setKhoaFilter(khoa)}>
@@ -512,7 +479,6 @@ export function KyThiPage() {
         </PillGroup>
       )}
 
-      {/* Filter trạng thái & Tìm kiếm */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

@@ -54,11 +54,6 @@ namespace BanTayVang.API.Repositories.Impl
             return entity;
         }
 
-        /// <summary>
-        /// Chèn cả lô trong 1 lần SaveChanges. AddAsync ở trên commit ngay sau mỗi dòng, nên
-        /// gọi nó trong vòng lặp sẽ tạo N round-trip + N transaction (đề 40 câu = 40 lần đi
-        /// về DB khi bắt đầu thi, import 500 câu x 4 đáp án = 2000+ lần). Dùng hàm này thay thế.
-        /// </summary>
         public virtual async Task<IReadOnlyList<T>> AddRangeAsync(IEnumerable<T> entities)
         {
             var list = entities as IList<T> ?? entities.ToList();

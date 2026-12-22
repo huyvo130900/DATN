@@ -37,7 +37,7 @@ export function UserFilter({ filter, onFilterChange, onCreateClick, hideRoleFilt
         const data = res.data?.data
         if (Array.isArray(data)) setDepartments(data)
       })
-      .catch(() => {/* silent */})
+      .catch(() => {})
   }, [])
 
   return (
@@ -52,7 +52,6 @@ export function UserFilter({ filter, onFilterChange, onCreateClick, hideRoleFilt
         />
       </div>
 
-      {/* Lọc theo Khoa/Phòng */}
       {!hideRoleFilter && departments.length > 0 && (
         <Select
           value={filter.department || '__all__'}

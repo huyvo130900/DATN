@@ -19,11 +19,6 @@ interface AssignUsersDialogProps {
 export function AssignUsersDialog({ open, exam, onClose, onSubmit, isLoading }: AssignUsersDialogProps) {
   const [users, setUsers] = useState<UserDto[]>([])
   const [selectedIds, setSelectedIds] = useState<number[]>([])
-  // BUG FIX: this dialog used to always start with every checkbox unticked, with no idea who was
-  // already assigned to this exam - the API (getAssignmentsByExam) and a Redux thunk for it existed
-  // but nothing ever called them. Admins had no way to see existing assignments and no way to
-  // unassign anyone from the UI at all (removeAssignment was likewise defined but never called).
-  // Now fetched on open, pre-ticked, and unticking a previously-assigned student on Save unassigns them.
   const [assignmentIdByUserId, setAssignmentIdByUserId] = useState<Record<number, number>>({})
   const [initialUserIds, setInitialUserIds] = useState<number[]>([])
   const [searchKeyword, setSearchKeyword] = useState('')
@@ -48,7 +43,7 @@ export function AssignUsersDialog({ open, exam, onClose, onSubmit, isLoading }: 
       const response = await usersApi.list({
         pageNumber: 1,
         pageSize: 100,
-        roleId: 3, // Students only
+        roleId: 3,
         status: true,
         searchKeyword: searchKeyword || undefined,
       })
@@ -56,7 +51,6 @@ export function AssignUsersDialog({ open, exam, onClose, onSubmit, isLoading }: 
         setUsers(response.data.data)
       }
     } catch {
-      // handle error
     } finally {
       setLoadingUsers(false)
     }
@@ -105,10 +99,6 @@ export function AssignUsersDialog({ open, exam, onClose, onSubmit, isLoading }: 
     if (toRemove.length > 0) {
       setRemoving(true)
       try {
-        // BUG FIX: was Promise.all() in an empty catch - a single failed removal rejected the
-        // whole batch (leaving successfully-removed users unknown to the admin) and the dialog
-        // still closed as if everything succeeded, silently leaving those students assigned.
-        // allSettled + counting failures lets us report exactly what happened.
         const results = await Promise.allSettled(
           toRemove.map((userId) => {
             const assignmentId = assignmentIdByUserId[userId]

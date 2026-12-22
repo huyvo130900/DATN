@@ -11,8 +11,6 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      // BUG FIX: tab bar could clip off-screen on narrow viewports (no wrap, no scroll) - let it
-      // scroll horizontally instead so every tab stays reachable on mobile.
       'inline-flex h-10 max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground',
       className
     )}

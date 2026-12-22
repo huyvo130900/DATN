@@ -18,10 +18,6 @@ namespace BanTayVang.API.Controllers
             _auditLogService = auditLogService;
         }
 
-        /// <summary>
-        /// GET /api/AuditLog — Lấy danh sách audit log có phân trang và filter
-        /// Admin: thấy tất cả. DeptManager: chỉ thấy log của khoa mình.
-        /// </summary>
         [HttpGet]
         public async Task<IActionResult> GetLogs(
             [FromQuery] string? actionType = null,
@@ -55,7 +51,6 @@ namespace BanTayVang.API.Controllers
             });
         }
 
-        /// <summary>GET /api/AuditLog/recent — nhanh, top N. DeptManager: chỉ thấy log của khoa mình.</summary>
         [HttpGet("recent")]
         public async Task<ActionResult<BaseResponseDto<List<AuditLogEntry>>>> GetRecent([FromQuery] int top = 500)
         {
@@ -92,7 +87,6 @@ namespace BanTayVang.API.Controllers
             return Ok(new BaseResponseDto<List<AuditLogEntry>> { Success = true, Data = logs });
         }
 
-        /// <summary>GET /api/AuditLog/search — deprecated, use GET / with query params. DeptManager: chỉ thấy log của khoa mình.</summary>
         [HttpGet("search")]
         public async Task<ActionResult<BaseResponseDto<List<AuditLogEntry>>>> Search(
             [FromQuery] string? actionType = null,

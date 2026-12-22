@@ -17,7 +17,6 @@ public partial class CheatWarning
 
     public int? SoLanViPham { get; set; }
 
-    // Additional fields for enhanced security monitoring
     public string? MucDoNghiemTrong { get; set; }
 
     public string? CorrelationId { get; set; }

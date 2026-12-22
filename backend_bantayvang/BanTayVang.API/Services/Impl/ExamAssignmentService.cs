@@ -21,8 +21,6 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // Include() bị EF bỏ qua khi có Select() projection (chỉ sinh cảnh báo log) -
-                // bản thân projection đã tự join sang Exam/User, nên bỏ 2 dòng Include vô ích.
                 var assignments = await _context.ExamAssignments
                     .IgnoreQueryFilters()
                     .Where(a => a.ExamId == examId && a.IsActive)
@@ -63,9 +61,6 @@ namespace BanTayVang.API.Services.Impl
             }
         }
 
-        /// <summary>
-        /// Lấy danh sách đề thi của học sinh, kèm trạng thái và kết quả bài thi
-        /// </summary>
         public async Task<BaseResponseDto<List<ExamAssignmentDto>>> GetAssignmentsByUserAsync(int userId)
         {
             try
@@ -85,7 +80,6 @@ namespace BanTayVang.API.Services.Impl
                         .Where(b => b.UserId == userId && b.ExamPaperId != null && assignedExamIds.Contains(b.ExamPaperId.Value))
                         .ToListAsync())
                     .GroupBy(b => b.ExamPaperId!.Value)
-                    // Giữ đúng lựa chọn cũ: bài làm có StartTime mới nhất
                     .ToDictionary(g => g.Key, g => g.OrderByDescending(b => b.StartTime).First());
 
                 var campaignIds = submissionsByExamPaper.Values
@@ -129,7 +123,6 @@ namespace BanTayVang.API.Services.Impl
                         durationMinutes = examSubmission.StartTime?.ToString("yyyy-MM-ddTHH:mm:ss");
                         thoiGianKetThuc = examSubmission.SubmitTime?.ToString("yyyy-MM-ddTHH:mm:ss");
 
-                        // Lấy tổng điểm của đề thi
                         totalScore = a.Exam?.TotalScore;
 
                         int? campaignMinPassQuestions = null;
@@ -139,7 +132,6 @@ namespace BanTayVang.API.Services.Impl
                         }
                         datYeuCau = PassRuleHelper.ComputePass(examSubmission.CorrectAnswers, campaignMinPassQuestions, a.Exam?.MinPassQuestions);
 
-                        // Redact scores if not published
                         var isPublished = examSubmission.IsIndividualResultPublished || (a.Exam?.IsResultPublished ?? false);
                         if (!isPublished)
                         {
@@ -322,9 +314,6 @@ namespace BanTayVang.API.Services.Impl
                     }
                     catch (DbUpdateException)
                     {
-                        // Lost the race to create the first assignment row for this pair (the
-                        // UX_ExamAssignments_User_Exam unique index rejected it) - someone else's
-                        // concurrent extend-time just created it, so fold this grant into theirs.
                         _context.Entry(assignment).State = EntityState.Detached;
                         await _context.ExamAssignments
                             .Where(a => a.ExamId == examSubmission.ExamPaperId && a.UserId == examSubmission.UserId)

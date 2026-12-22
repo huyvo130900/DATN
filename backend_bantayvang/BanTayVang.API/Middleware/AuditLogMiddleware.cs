@@ -13,16 +13,9 @@ namespace BanTayVang.API.Middleware
             "POST", "PUT", "DELETE", "PATCH"
         };
 
-        /// <summary>
-        /// Các request GET vẫn được ghi nhật ký: hành vi mang dữ liệu RA KHỎI hệ thống (xuất
-        /// Excel kết quả thi, bảng xếp hạng) - đúng thứ một nhật ký thao tác cần lưu dấu.
-        /// Khớp theo đoạn "/export" nên không vơ cả /api/Grading/exam/{id}/results vào.
-        /// Riêng các GET tải file template (import-template, import-word-template) thì không
-        /// ghi, vì template là file mẫu rỗng, không mang dữ liệu thật ra ngoài.
-        /// </summary>
         private static readonly string[] AuditedGetSegments =
         {
-            "/export",   // /api/Grading/exam/{id}/export, /ranking/export
+            "/export",
         };
 
         private static readonly string[] SkipPaths =
@@ -48,7 +41,6 @@ namespace BanTayVang.API.Middleware
             {
                 if (!ShouldLog(context)) return;
 
-                // Extract user info from JWT claims
                 var userId = GetUserId(context);
                 var username = GetUsername(context);
                 var department = context.User?.FindFirst("department_claim")?.Value;
@@ -59,7 +51,6 @@ namespace BanTayVang.API.Middleware
                 var method = context.Request.Method;
                 var statusCode = context.Response.StatusCode;
 
-                // ActionType: short label e.g. "POST /api/Question"
                 var actionType = $"{method} {path}";
                 if (actionType.Length > 100) actionType = actionType.Substring(0, 100);
 
@@ -105,7 +96,6 @@ namespace BanTayVang.API.Middleware
 
             if (AuditedMethods.Contains(method)) return true;
 
-            // GET chỉ ghi khi nằm trong danh sách trắng (xuất dữ liệu ra ngoài)
             return HttpMethods.IsGet(method)
                 && AuditedGetSegments.Any(s => path.Contains(s, StringComparison.OrdinalIgnoreCase));
         }

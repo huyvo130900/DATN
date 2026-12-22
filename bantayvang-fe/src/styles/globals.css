@@ -1,14 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Tailwind v4: bật chiến lược dark mode theo class (.dark trên <html>) thay vì
-   mặc định theo prefers-color-scheme, để ThemeToggle điều khiển thủ công được. */
 @custom-variant dark (&:is(.dark *));
 
-/* `@theme inline` (thay vì `@theme` trơn) để mỗi token trỏ qua 1 custom property
-   ở :root/.dark bên dưới - vừa giữ được opacity modifier (bg-primary/10...) hoạt
-   động đúng ở Tailwind v4, vừa cho phép .dark override toàn bộ token cùng lúc mà
-   không cần định nghĩa lại giá trị màu ở 2 nơi như trước. */
 @theme inline {
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
@@ -46,7 +40,6 @@
 }
 
 :root {
-  /* Bệnh Viện Nhi Đồng 2 - Green primary #5b8e23 */
   --background: oklch(1 0 0);
   --foreground: oklch(0.18 0.02 145);
   --card: oklch(1 0 0);
@@ -63,15 +56,10 @@
   --accent-foreground: rgb(91, 142, 35);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  /* Token trạng thái dùng chung cho Badge/Alert - thay cho việc mỗi trang tự chọn
-     blue-600 hoặc indigo-600 (info), hay lẫn lộn green và emerald (success) trước đây. */
   --success: oklch(0.52 0.13 149);
   --success-foreground: oklch(0.985 0 0);
   --warning: oklch(0.79 0.17 79);
   --warning-foreground: oklch(0.28 0.08 79);
-  /* Dành riêng cho chữ đặt trên nền warning mờ (bg-warning/10-15, vd Badge/Alert) - khác với
-     --warning-foreground (dùng cho nền warning đặc, vd nút bấm) vì 2 ngữ cảnh cần độ sáng chữ
-     ngược nhau giữa 2 theme (xem bản dark bên dưới). */
   --warning-text: oklch(0.45 0.15 70);
   --info: oklch(0.55 0.19 255);
   --info-foreground: oklch(0.985 0 0);
@@ -103,9 +91,6 @@
   --success-foreground: oklch(0.15 0.03 149);
   --warning: oklch(0.79 0.17 79);
   --warning-foreground: oklch(0.22 0.06 79);
-  /* BUG FIX: trước đây badge/alert "warning" dùng --warning-foreground (chữ tối) cho cả 2 theme,
-     nhưng nền bg-warning/15 ở dark mode phủ lên card tối nên chữ tối-trên-tối gần như vô hình.
-     Token riêng này đảo độ sáng cho đúng ngữ cảnh "nền mờ": tối ở theme sáng, sáng ở theme tối. */
   --warning-text: oklch(0.82 0.16 80);
   --info: oklch(0.68 0.15 255);
   --info-foreground: oklch(0.15 0.03 255);

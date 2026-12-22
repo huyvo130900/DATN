@@ -31,9 +31,6 @@ interface ExamFormDialogProps {
   initialData?: ExamPaperDto
 }
 
-// KHOA_PHONG_OPTIONS removed in favor of dynamic loading
-
-// Chế độ chọn câu hỏi
 type QuestionMode = 'random' | 'manual' | 'import'
 
 const generateDeThiCode = () => {
@@ -63,7 +60,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
     return norm === 'tất cả các khoa' || norm === 'tất cả khoa phòng' || norm === 'tất cả'
   }
 
-  // Manual selection state
   const [questionPool, setQuestionPool] = useState<QuestionDto[]>([])
   const [loadingPool, setLoadingPool] = useState(false)
   const [poolSearch, setPoolSearch] = useState('')
@@ -73,7 +69,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
   const [poolPage, setPoolPage] = useState(1)
   const POOL_PAGE_SIZE = 20
 
-  // Excel import state
   const [configMode, setConfigMode] = useState<'bank' | 'excel'>('bank')
   const [excelFile, setExcelFile] = useState<File | null>(null)
   const [isUploadingExcel, setIsUploadingExcel] = useState(false)
@@ -81,10 +76,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
   const [importedCount, setImportedCount] = useState<number>(0)
   const [themVaoNganHang, setThemVaoNganHang] = useState(false)
   const [bankKhoa, setBankKhoa] = useState('')
-  // Che do sua: de thi co the da duoc gan mot khoa/phong CU THE, khac voi khoa mac dinh cua ky
-  // thi no thuoc ve (vd ky thi "Tat ca cac khoa" nhung de nay chi danh cho "Khoa Noi"). Effect
-  // dong bo department-theo-ky-thi ben duoi chay ngay khi mo dialog sua (vi examCampaignId da
-  // co san tu initialData) va se ghi de mat lua chon rieng nay neu khong co co nay chan lai 1 lan.
   const skipNextCampaignDeptSync = useRef(false)
 
   const form = useForm<CreateExamFormData>({
@@ -106,12 +97,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
   useEffect(() => {
     let cancelled = false
     if (open) {
-      // BUG (caught in review): isAll must be derived from the SAME source finalKhoa falls back
-      // to. Checking isAllDeptName(lockedKhoa) alone meant an admin (lockedKhoa is always
-      // undefined for them) editing an exam that already had a real department would see isAll
-      // resolve to true from the empty lockedKhoa - forcing finalKhoa to '' and silently
-      // discarding the exam's actual department on the reset below, before the user touches
-      // anything.
       const deptSource = initialData?.department || lockedKhoa || ''
       const isAll = isAllDeptName(deptSource)
       const finalKhoa = isAll ? '' : deptSource
@@ -141,14 +126,8 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
       setThemVaoNganHang(false)
       setBankKhoa(finalKhoa || 'Tất cả các khoa')
       setSelectedKyThiDetails(null)
-      // Xem ghi chu canh khai bao skipNextCampaignDeptSync o tren.
       skipNextCampaignDeptSync.current = isEditMode
 
-      // Che do sua: nap lai danh sach cau hoi da co san trong de thi de tick san.
-      // Guard bang `cancelled`: component nay khong unmount giua 2 lan sua (return null chi
-      // an render, hooks/effect van song) - neu nguoi dung dong dialog dang sua de A roi mo
-      // ngay de B truoc khi preview(A) tra ve, ket qua cua A den tre co the ghi de nham
-      // selectedIds cua B. `cancelled` duoc bat trong cleanup ben duoi moi khi effect chay lai.
       if (initialData?.id) {
         examsApiExtended.preview(initialData.id)
           .then((res) => {
@@ -159,7 +138,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
           .catch(() => {})
       }
 
-      // Fetch dynamic departments
       departmentApi.getAll({ status: true, pageSize: 100 })
         .then((res) => {
           const list = (res.data?.data as DepartmentDto[] | undefined)
@@ -184,7 +162,7 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
 
   const handleDownloadTemplate = async () => {
     try {
-      const response = await questionsApi.downloadTemplate(1, true) // 1 = Trắc nghiệm, isExamImport = true
+      const response = await questionsApi.downloadTemplate(1, true)
       const url = window.URL.createObjectURL(new Blob([response.data]))
       const link = document.createElement('a')
       link.href = url
@@ -210,9 +188,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
   const selectedKyThiId = form.watch('examCampaignId')
   useEffect(() => {
     if (open && selectedKyThiId) {
-      // Bo qua 1 lan dau khi vua mo dialog sua - de khoa/phong rieng cua de thi (da nap o effect
-      // tren) khong bi effect nay ghi de ngay lap tuc bang khoa mac dinh cua ky thi. Tu lan sau
-      // (nguoi dung tu tay doi ky thi trong dropdown) se dong bo lai binh thuong.
       if (skipNextCampaignDeptSync.current) {
         skipNextCampaignDeptSync.current = false
         examCampaignApi.getById(selectedKyThiId).then((res) => {
@@ -224,8 +199,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
         if (res.data.success && res.data.data) {
           const examCampaign = res.data.data
           setSelectedKyThiDetails(examCampaign)
-          // Kỳ thi giờ có thể gán 1-n khoa - chỉ tự động khóa ngân hàng câu hỏi theo khoa khi
-          // kỳ thi gán ĐÚNG 1 khoa (giữ hành vi cũ); nhiều khoa hoặc không khoa nào = không giới hạn.
           const departmentName = examCampaign.departmentNames.length === 1 ? examCampaign.departmentNames[0] : ''
           const isAll = isAllDeptName(departmentName)
           const finalKhoa = isAll ? '' : departmentName
@@ -273,7 +246,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
         setQuestionPool(response.data.data.items || [])
       }
     } catch {
-      // silent
     } finally {
       setLoadingPool(false)
     }
@@ -295,8 +267,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
       setExcelErrors([])
       setImportedCount(0)
 
-      // 1. Pre-validate exam code duplication (before calling Excel import) - bo qua neu code
-      // trung khop chinh de dang sua (che do edit)
       try {
         const checkRes = await examsApi.getByCode(data.examPaperCode)
         if (checkRes.data.success && checkRes.data.data?.id !== initialData?.id) {
@@ -308,10 +278,8 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
           return
         }
       } catch (err) {
-        // If it throws an error/404, it means it doesn't exist yet, which is what we want.
       }
 
-      // 2. Pre-validate minPassQuestions against selectedKyThiDetails.totalQuestions
       if (selectedKyThiDetails?.totalQuestions) {
         const requiredCount = selectedKyThiDetails.totalQuestions
         if (data.minPassQuestions != null && data.minPassQuestions > requiredCount) {
@@ -333,7 +301,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
           targetKhoa = currentUser?.deptManagerDeptName || currentUser?.department || ''
         }
 
-        // 1 = Trắc nghiệm, isExamImport = true, expectedCount
         const response = await questionsApi.importExcel(excelFile, targetKhoa, 1, true, selectedKyThiDetails?.totalQuestions ?? undefined)
         if (response.data.success && response.data.data) {
           const importedQuestions = response.data.data
@@ -361,7 +328,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
       }
     }
 
-    // Client-side validation: check if selected questions match the required count for ExamCampaign
     if (selectedKyThiDetails?.totalQuestions) {
       const requiredCount = selectedKyThiDetails.totalQuestions
       if (finalIds.length < requiredCount) {
@@ -391,7 +357,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
       }
     }
 
-    // Client-side validation: minPassQuestions cannot exceed selected questions
     if (data.minPassQuestions != null && data.minPassQuestions > finalIds.length) {
       form.setError('minPassQuestions', {
         type: 'manual',
@@ -434,7 +399,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
           </div>
 
           <div className="p-4 space-y-4">
-          {/* Kỳ thi liên kết */}
           <div className="space-y-1">
             <label className="text-sm font-medium text-foreground">Kỳ thi liên kết *</label>
             <Select
@@ -464,7 +428,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
             )}
           </div>
 
-          {/* Basic info */}
           <div className="space-y-1">
             <label className="text-sm font-medium text-gray-700">Mã đề thi *</label>
             <Input {...form.register('examPaperCode')} placeholder="DETHI_001" readOnly className="bg-gray-100 cursor-not-allowed" />
@@ -473,9 +436,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
             )}
           </div>
 
-          {/* Điểm đạt section removed as requested */}
-
-          {/* ===== CẤU HÌNH CÂU HỎI ===== */}
           <div className="border rounded-lg p-4 space-y-4 bg-purple-50 border-purple-200">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-purple-600" />
@@ -483,7 +443,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
             </div>
 
             <div className="space-y-3">
-              {/* Tab selector */}
               <div className="flex border-b border-purple-200 mb-2">
                 <button
                   type="button"
@@ -515,9 +474,7 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
                     Tích chọn từng câu hỏi cụ thể. Hệ thống chỉ dùng đúng các câu bạn chọn.
                   </p>
 
-                  {/* Filter bar for pool */}
                   <div className="flex gap-2">
-                    {/* Department filter selection or read-only text */}
                     {!isAdmin ? (
                       <input
                         type="text"
@@ -565,7 +522,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
                     </Button>
                   </div>
 
-                  {/* Selected count */}
                   <div className="flex items-center justify-between bg-white rounded-lg px-3 py-2 border border-purple-200">
                     <span className="text-xs text-gray-600">
                       Đã chọn: <strong className="text-purple-700">{selectedIds.length} câu</strong>
@@ -577,7 +533,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
                     )}
                   </div>
 
-                  {/* Question list */}
                   <div className="border rounded-lg bg-white max-h-64 overflow-y-auto divide-y">
                     {loadingPool ? (
                       <div className="py-8 text-center text-xs text-gray-400">Đang tải...</div>
@@ -620,7 +575,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
                     )}
                   </div>
 
-                  {/* Pagination */}
                   <div className="flex items-center justify-between text-xs text-gray-500">
                     <span>{filteredPool.length} câu hỏi</span>
                     <div className="flex gap-1">
@@ -750,7 +704,6 @@ export function ExamFormDialog({ open, onClose, onSubmit, isLoading, lockedKhoa,
             </div>
           </div>
 
-          {/* Số câu đúng tối thiểu */}
           <div className="space-y-1 border rounded-lg p-3 bg-amber-50 border-amber-200">
             <label className="text-sm font-medium text-amber-800 flex items-center gap-1.5">
               🏆 Số câu đúng tối thiểu để ĐẠT

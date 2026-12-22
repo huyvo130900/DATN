@@ -30,8 +30,6 @@ export interface ExamGenerationConfig {
   mediumQuestions: number
   hardQuestions: number
   department?: string
-  // Kỳ thi giờ có thể gán 1-n khoa - dùng field này để lọc ngân hàng câu hỏi theo TẤT CẢ khoa
-  // của kỳ thi thay vì chỉ 1 chuỗi đơn (department, giữ lại cho luồng Quản lý khoa 1 khoa).
   departmentNames?: string[]
 }
 

@@ -6,7 +6,6 @@ export interface ApiResponse<T = unknown> {
   pagination?: PaginationDto
 }
 
-// Pagination
 export interface PaginationDto {
   pageNumber: number
   pageSize: number

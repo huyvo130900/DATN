@@ -12,12 +12,10 @@ export function DeptManagerDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-
   async function loadDashboard(isRefresh = false) {
     if (isRefresh) setLoading(true)
     setError(null)
     try {
-      // Gọi API backend — trả về dữ liệu thực của khoa mà người dùng đang quản lý
       const res = await departmentApi.getMyDashboard()
       if (res.data?.success && res.data.data) {
         setDashboard(res.data.data)
@@ -37,7 +35,6 @@ export function DeptManagerDashboard() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadDashboard(false)
   }, [])  
-
 
   const stats = [
     {
@@ -89,7 +86,6 @@ export function DeptManagerDashboard() {
         }
       />
 
-      {/* Error banner */}
       {error && (
         <div className="bg-destructive/10 border border-destructive/20 text-destructive rounded-lg px-4 py-3 text-sm">
           {error}
@@ -100,7 +96,6 @@ export function DeptManagerDashboard() {
         <div className="text-center py-12 text-muted-foreground">Đang tải...</div>
       ) : (
         <>
-          {/* Stats grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {stats.map(s => (
               <button
@@ -117,7 +112,6 @@ export function DeptManagerDashboard() {
             ))}
           </div>
 
-          {/* Kỳ thi gần đây */}
           <div className="bg-card rounded-xl border border-border">
             <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border">
               <h2 className="font-semibold text-foreground flex items-center gap-2">

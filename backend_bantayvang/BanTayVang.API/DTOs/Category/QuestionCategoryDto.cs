@@ -2,10 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BanTayVang.API.DTOs.Category
 {
-
-    /// <summary>
-    /// Question Type DTO
-    /// </summary>
     public class QuestionCategoryDto
     {
         public int Id { get; set; }
@@ -14,9 +10,6 @@ namespace BanTayVang.API.DTOs.Category
         public int TotalQuestions { get; set; }
     }
 
-    /// <summary>
-    /// Create/Update Question Type DTO
-    /// </summary>
     public class CreateQuestionCategoryDto
     {
         [Required(ErrorMessage = "Tên loại câu hỏi không được để trống")]

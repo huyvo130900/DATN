@@ -21,7 +21,6 @@ export const authApi = {
 
   validateToken: () => apiClient.get<ApiResponse<User>>('/auth/validate'),
 
-  // Quên mật khẩu bằng OTP
   forgotPassword: (email: string) =>
     apiClient.post<ApiResponse>('/auth/request-reset', JSON.stringify(email), {
       headers: { 'Content-Type': 'application/json' },
@@ -33,7 +32,6 @@ export const authApi = {
   resetPassword: (token: string, newPassword: string) =>
     apiClient.post<ApiResponse>('/auth/reset-password', { token, newPassword }),
 
-  // Đổi mật khẩu (yêu cầu đã đăng nhập)
   changePassword: (currentPassword: string, newPassword: string, confirmPassword: string) =>
     apiClient.post<ApiResponse>('/auth/change-password', {
       currentPassword,

@@ -20,9 +20,6 @@ namespace BanTayVang.API.DTOs.Exam
         public DateTime? PublishedAt { get; set; }
         public int? ExamCampaignId { get; set; }
 
-        /// <summary>
-        /// Số câu đúng tối thiểu để đạt (override từ ExamCampaign nếu đề thi có cấu hình riêng)
-        /// </summary>
         public int? MinPassQuestions { get; set; }
 
         public List<QuestionDto> DanhSachCauHoi { get; set; } = new();

@@ -10,13 +10,6 @@ namespace BanTayVang.API.Services.Impl.Auth
 {
     public class AuthService : IAuthService
     {
-        // SECURITY (username enumeration via timing side-channel): BCrypt.Verify is
-        // deliberately slow (~250-300ms at workFactor 12 on this machine, measured directly -
-        // a non-existent username returned in ~8ms by comparison). Returning early when the
-        // user lookup misses, without ever calling VerifyPassword, let an attacker enumerate
-        // valid usernames purely from response time, no password guessing needed. This dummy
-        // hash (never a real user's password) is verified against on the "user not found" path
-        // too, so both paths pay the same BCrypt cost and are no longer distinguishable by timing.
         private static readonly string DummyPasswordHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString(), workFactor: 12);
 
         private readonly IUserRepository _userRepository;
@@ -60,7 +53,6 @@ namespace BanTayVang.API.Services.Impl.Auth
             {
                 _logger.LogInformation("Login attempt for username: {Username}", loginDto.Username);
 
-                // Input validation
                 if (string.IsNullOrWhiteSpace(loginDto.Username) || string.IsNullOrWhiteSpace(loginDto.Password))
                 {
                     return new BaseResponseDto<AuthResponseDto>
@@ -70,12 +62,9 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Get user by username or email
                 var user = await _userRepository.GetByUsernameOrEmailAsync(loginDto.Username);
                 if (user == null)
                 {
-                    // Pay the same BCrypt cost as the "wrong password" path below so response
-                    // time doesn't leak whether this username exists.
                     _passwordService.VerifyPassword(loginDto.Password, DummyPasswordHash);
                     return new BaseResponseDto<AuthResponseDto>
                     {
@@ -84,7 +73,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Check if user is active
                 if (user.Status != true)
                 {
                     return new BaseResponseDto<AuthResponseDto>
@@ -94,11 +82,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // SECURITY (OWASP A07): account lockout after repeated failed logins.
-                // Use true UTC (not the DateTime.UtcNow.AddHours(7) "fake VN time" convention used
-                // for display timestamps elsewhere) since this is purely a server-side security
-                // check never shown to the user - true UTC avoids the whole class of timezone-
-                // comparison bugs already found and fixed elsewhere in this codebase.
                 if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow)
                 {
                     var minutesLeft = Math.Max(1, (int)Math.Ceiling((user.LockoutEnd.Value - DateTime.UtcNow).TotalMinutes));
@@ -110,7 +93,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Verify password
                 if (!_passwordService.VerifyPassword(loginDto.Password, user.Password ?? string.Empty))
                 {
                     const int maxFailedAttempts = 5;
@@ -129,15 +111,12 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Successful login: reset failed-attempt counter/lockout state.
                 user.FailedLoginAttempts = 0;
                 user.LockoutEnd = null;
 
-                // Generate tokens
                 var accessToken = _jwtService.GenerateAccessToken(user, loginDto.RememberMe);
                 var refreshToken = _jwtService.GenerateRefreshToken();
 
-                // Save refresh token
                 var refreshTokenEntity = new RefreshToken
                 {
                     Token = refreshToken,
@@ -150,7 +129,6 @@ namespace BanTayVang.API.Services.Impl.Auth
 
                 await _refreshTokenRepository.AddAsync(refreshTokenEntity);
 
-                // Create user session
                 var sessionId = Guid.NewGuid().ToString();
                 var userSession = new UserSession
                 {
@@ -165,11 +143,9 @@ namespace BanTayVang.API.Services.Impl.Auth
 
                 await _sessionRepository.AddAsync(userSession);
 
-                // Update user last login
                 user.LastLoginAt = DateTime.UtcNow.AddHours(7);
                 await _userRepository.UpdateAsync(user);
 
-                // Create response
                 var userInfo = new UserInfoDto
                 {
                     Id = user.Id,
@@ -232,7 +208,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                 _logger.LogInformation("Register attempt for username: {Username}", 
                     registerDto.Username);
 
-                // Input validation
                 if (string.IsNullOrWhiteSpace(registerDto.Username) || 
                     string.IsNullOrWhiteSpace(registerDto.Password))
                 {
@@ -243,7 +218,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Check if username already exists
                 var existingUser = await _context.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username == registerDto.Username || u.EmployeeCode == registerDto.Username);
                 if (existingUser != null)
                 {
@@ -265,10 +239,8 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Hash password
                 var hashedPassword = _passwordService.HashPassword(registerDto.Password);
 
-                // Create new user
                 var newUser = new User
                 {
                     Username = registerDto.Username,
@@ -285,11 +257,9 @@ namespace BanTayVang.API.Services.Impl.Auth
 
                 var savedUser = await _userRepository.AddAsync(newUser);
 
-                // Auto-login after registration: generate tokens
                 var accessToken = _jwtService.GenerateAccessToken(savedUser, false);
                 var refreshToken = _jwtService.GenerateRefreshToken();
 
-                // Save refresh token
                 var refreshTokenEntity = new RefreshToken
                 {
                     Token = refreshToken,
@@ -299,7 +269,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                 };
                 await _refreshTokenRepository.AddAsync(refreshTokenEntity);
 
-                // Create user session
                 var sessionId = Guid.NewGuid().ToString();
                 var userSession = new UserSession
                 {
@@ -311,14 +280,12 @@ namespace BanTayVang.API.Services.Impl.Auth
                 };
                 await _sessionRepository.AddAsync(userSession);
 
-                // Update last login
                 savedUser.LastLoginAt = DateTime.UtcNow.AddHours(7);
                 await _userRepository.UpdateAsync(savedUser);
 
                 _logger.LogInformation("User registered successfully: {Username}, ID: {UserId}", 
                     savedUser.Username, savedUser.Id);
 
-                // Build response
                 var userInfo = new UserInfoDto
                 {
                     Id = savedUser.Id,
@@ -365,15 +332,8 @@ namespace BanTayVang.API.Services.Impl.Auth
         {
             try
             {
-                // Get refresh token from database
                 var refreshToken = await _refreshTokenRepository.GetByTokenAsync(refreshTokenDto.RefreshToken);
 
-                // SECURITY (OWASP A07): refresh token rotation reuse detection.
-                // Each refresh token can only be exchanged once (IsUsed=true after use, see below).
-                // If a token that was ALREADY used is presented again, that is a strong signal the
-                // token was stolen and is now racing the legitimate client (attacker used it first,
-                // or vice versa). The correct response is to assume compromise and revoke every
-                // refresh token for that user, forcing re-login everywhere - not just reject this call.
                 if (refreshToken != null && refreshToken.IsUsed && !refreshToken.IsRevoked)
                 {
                     var revokedCount = await _refreshTokenRepository.RevokeAllUserTokensAsync(refreshToken.UserId);
@@ -406,7 +366,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Get user
                 var user = refreshToken.User;
                 if (user == null || user.Status != true)
                 {
@@ -417,15 +376,12 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Mark old refresh token as used
                 refreshToken.IsUsed = true;
                 await _refreshTokenRepository.UpdateAsync(refreshToken);
 
-                // Generate new tokens
                 var newAccessToken = _jwtService.GenerateAccessToken(user, false);
                 var newRefreshToken = _jwtService.GenerateRefreshToken();
 
-                // Save new refresh token
                 var newRefreshTokenEntity = new RefreshToken
                 {
                     Token = newRefreshToken,
@@ -438,7 +394,6 @@ namespace BanTayVang.API.Services.Impl.Auth
 
                 await _refreshTokenRepository.AddAsync(newRefreshTokenEntity);
 
-                // Create response
                 var userInfo = new UserInfoDto
                 {
                     Id = user.Id,
@@ -488,15 +443,12 @@ namespace BanTayVang.API.Services.Impl.Auth
             {
                 if (logoutDto.LogoutFromAllDevices)
                 {
-                    // Revoke all refresh tokens
                     await _refreshTokenRepository.RevokeAllUserTokensAsync(userId);
                     
-                    // End all sessions
                     await _sessionRepository.EndAllUserSessionsAsync(userId, "LogoutAll");
                 }
                 else
                 {
-                    // Revoke specific refresh token if provided
                     if (!string.IsNullOrEmpty(logoutDto.RefreshToken))
                     {
                         await _refreshTokenRepository.RevokeTokenAsync(logoutDto.RefreshToken);
@@ -526,7 +478,6 @@ namespace BanTayVang.API.Services.Impl.Auth
         {
             try
             {
-                // Get user
                 var user = await _userRepository.GetByIdAsync(userId);
                 if (user == null || user.Status != true)
                 {
@@ -537,7 +488,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Verify current password
                 if (!_passwordService.VerifyPassword(changePasswordDto.CurrentPassword, user.Password ?? string.Empty))
                 {
                     return new BaseResponseDto
@@ -547,7 +497,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Validate new password strength
                 var passwordValidation = _passwordService.ValidatePasswordStrength(changePasswordDto.NewPassword);
                 if (!passwordValidation.IsValid)
                 {
@@ -559,15 +508,12 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Hash new password
                 var hashedPassword = _passwordService.HashPassword(changePasswordDto.NewPassword);
                 
-                // Update user password
                 user.Password = hashedPassword;
                 user.UpdatedAt = DateTime.UtcNow.AddHours(7);
                 await _userRepository.UpdateAsync(user);
 
-                // Revoke all existing tokens to force re-login
                 await _refreshTokenRepository.RevokeAllUserTokensAsync(userId);
                 await _sessionRepository.EndAllUserSessionsAsync(userId, "PasswordChanged");
 
@@ -603,7 +549,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Validate JWT token
                 var principal = _jwtService.ValidateToken(token);
                 if (principal == null)
                 {
@@ -614,7 +559,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Extract user ID
                 var userId = _jwtService.GetUserIdFromToken(token);
                 if (!userId.HasValue)
                 {
@@ -625,7 +569,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Get user from database
                 var user = await _userRepository.GetByIdAsync(userId.Value);
                 if (user == null || user.Status != true)
                 {
@@ -722,10 +665,8 @@ namespace BanTayVang.API.Services.Impl.Auth
         {
             try
             {
-                // Revoke all refresh tokens
                 var revokedTokens = await _refreshTokenRepository.RevokeAllUserTokensAsync(userId);
                 
-                // End all sessions
                 var endedSessions = await _sessionRepository.EndAllUserSessionsAsync(userId, "AdminRevoked");
 
                 return new BaseResponseDto
@@ -751,13 +692,11 @@ namespace BanTayVang.API.Services.Impl.Auth
         {
             try
             {
-                // Get user by email
                 var user = await _userRepository.GetByUsernameOrEmailAsync(email);
                 if (user == null || user.Status != true)
                 {
                     BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString(), workFactor: 10);
 
-                    // Don't reveal if email exists or not for security
                     return new BaseResponseDto
                     {
                         Success = true,
@@ -765,7 +704,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Gửi mã OTP 6 số qua email thay vì link JWT
                 await _emailVerificationService.SendCodeAsync(email, "PasswordReset", ipAddress: null, cancellationToken);
 
                 _logger.LogInformation("Password reset OTP sent for user {UserId}", user.Id);
@@ -793,7 +731,6 @@ namespace BanTayVang.API.Services.Impl.Auth
         {
             try
             {
-                // Validate reset token
                 var principal = _jwtService.ValidateToken(token);
                 if (principal == null)
                 {
@@ -804,11 +741,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // OWASP A01/A07: this token must actually be a password-reset token, not just
-                // any valid JWT (e.g. a normal login access token, which also carries "user_id").
-                // Without this check, any authenticated user could call this endpoint with their
-                // own access token to change their password without knowing the current one, and
-                // anyone who stole someone else's live access token could lock that account out.
                 var purposeClaim = principal.FindFirst("purpose")?.Value;
                 if (purposeClaim != "password_reset")
                 {
@@ -819,7 +751,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Extract user ID from token
                 var userIdClaim = principal.FindFirst("user_id")?.Value;
                 if (!int.TryParse(userIdClaim, out var userId))
                 {
@@ -830,7 +761,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Get user
                 var user = await _userRepository.GetByIdAsync(userId);
                 if (user == null || user.Status != true)
                 {
@@ -841,7 +771,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Validate new password strength
                 var passwordValidation = _passwordService.ValidatePasswordStrength(newPassword);
                 if (!passwordValidation.IsValid)
                 {
@@ -853,15 +782,12 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // Hash new password
                 var hashedPassword = _passwordService.HashPassword(newPassword);
                 
-                // Update user password
                 user.Password = hashedPassword;
                 user.UpdatedAt = DateTime.UtcNow.AddHours(7);
                 await _userRepository.UpdateAsync(user);
 
-                // Revoke all existing tokens to force re-login
                 await _refreshTokenRepository.RevokeAllUserTokensAsync(userId);
                 await _sessionRepository.EndAllUserSessionsAsync(userId, "PasswordReset");
 
@@ -889,9 +815,9 @@ namespace BanTayVang.API.Services.Impl.Auth
             return roleId switch
             {
                 1 => "Admin",
-                2 => "Teacher",      // Obsolete
+                2 => "Teacher",
                 3 => "Student",
-                4 => "Supervisor",   // Obsolete
+                4 => "Supervisor",
                 5 => "DeptManager",
                 6 => "ThiSinhNgoai",
                 _ => "Student"
@@ -908,7 +834,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     return BaseResponseDto<string>.FailureResult(message);
                 }
                 
-                // Tiêu thụ mã OTP ngay sau khi xác thực thành công để tránh việc dùng lại mã
                 await _emailVerificationService.ConsumeVerifiedCodeAsync(email, "PasswordReset", cancellationToken);
 
                 var user = await _userRepository.GetByUsernameOrEmailAsync(email);

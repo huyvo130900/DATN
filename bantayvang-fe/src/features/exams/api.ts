@@ -10,7 +10,6 @@ import type {
 } from './types'
 
 export const examsApi = {
-  // Lấy đề thi Active (dùng cho trang học sinh)
   getActive: () =>
     apiClient.get<ApiResponse<ExamPaperDto[]>>('/exam/active'),
 
@@ -23,14 +22,12 @@ export const examsApi = {
   update: (id: number, data: CreateExamPaperDto) =>
     apiClient.put<ApiResponse<ExamPaperDto>>(`/exam/${id}`, { ...data, id }),
 
-  // Assignments
   getAssignmentsByExam: (examId: number) =>
     apiClient.get<ApiResponse<ExamAssignmentDto[]>>(`/examassignment/exam/${examId}`),
 
   getAssignmentsByUser: (userId: number) =>
     apiClient.get<ApiResponse<ExamAssignmentDto[]>>(`/examassignment/user/${userId}`),
 
-  // Lấy danh sách đề thi + trạng thái + kết quả của học sinh hiện tại
   getMyExams: () =>
     apiClient.get<ApiResponse<ExamAssignmentDto[]>>('/examassignment/my-exams'),
 
@@ -48,7 +45,6 @@ export const examsApi = {
 }
 
 export const examsApiExtended = {
-  // Lấy TẤT CẢ đề thi (dùng cho trang admin)
   getAll: (status?: string) => {
     const q = status ? `?status=${status}` : ''
     return apiClient.get<ApiResponse<ExamPaperDto[]>>(`/exam${q}`)
@@ -57,9 +53,7 @@ export const examsApiExtended = {
     apiClient.delete<ApiResponse>(`/exam/${id}`),
   updateStatus: (id: number, status: string) =>
     apiClient.put<ApiResponse>(`/exam/${id}/status`, { status }),
-  // Preview exam with all questions and answers
   preview: (id: number) =>
     apiClient.get<ApiResponse<ExamPreviewDtoFE>>(`/Exam/${id}/preview`),
-  // Get print URL
   getPrintUrl: (id: number) => `/api/Exam/${id}/preview-print`,
 }

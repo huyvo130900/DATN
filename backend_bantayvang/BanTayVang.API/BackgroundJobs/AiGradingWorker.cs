@@ -9,11 +9,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.BackgroundJobs
 {
-    /// <summary>
-    /// Background Worker xu ly hang doi AI cham bai.
-    /// Moi item trong queue la 1 SubmissionDetailId can cham.
-    /// Pattern nay giong voi AutoPublishExpiredExamsJob.cs da co san.
-    /// </summary>
     public class AiGradingWorker : BackgroundService
     {
         private readonly AiGradingQueue _queue;
@@ -42,11 +37,11 @@ namespace BanTayVang.API.BackgroundJobs
                     {
                         await ProcessItemAsync(item.SubmissionDetailId, item.AutoFinalize, stoppingToken);
                     }
-                    break; // channel completed normally (never happens today - never explicitly closed)
+                    break;
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
-                    break; // expected on app shutdown
+                    break;
                 }
                 catch (Exception ex)
                 {
@@ -69,7 +64,6 @@ namespace BanTayVang.API.BackgroundJobs
                 var aiService = scope.ServiceProvider.GetRequiredService<IAIGradingService>();
                 var hubContext = scope.ServiceProvider.GetRequiredService<IHubContext<NotificationHub>>();
 
-                // Load detail kem theo du lieu can thiet
                 var detail = await db.SubmissionDetails
                     .Include(c => c.Question)
                     .Include(c => c.ExamSubmission)
@@ -82,18 +76,15 @@ namespace BanTayVang.API.BackgroundJobs
                     return;
                 }
 
-                // Tranh xu ly lai item da hoan thanh
                 if (detail.AiGradingStatus == "Done")
                 {
                     _logger.LogInformation("SubmissionDetail {Id} da duoc AI cham, bo qua", submissionDetailId);
                     return;
                 }
 
-                // Cap nhat trang thai → Processing
                 detail.AiGradingStatus = "Processing";
                 await db.SaveChangesAsync(stoppingToken);
 
-                // Goi AI
                 var (score, comment) = await aiService.GradeEssayAsync(
                     detail.Question?.Content ?? "",
                     detail.Question?.SuggestedAnswer,
@@ -101,7 +92,6 @@ namespace BanTayVang.API.BackgroundJobs
                     detail.EssayImageUrl,
                     stoppingToken);
 
-                // Luu ket qua AI vao cac cot rieng biet
                 detail.AiScore = score;
                 detail.AiComment = comment;
                 detail.AiGradingStatus = "Done";
@@ -118,29 +108,21 @@ namespace BanTayVang.API.BackgroundJobs
                 await db.SaveChangesAsync(stoppingToken);
                 _logger.LogInformation("AI cham xong SubmissionDetail {Id}: score={Score}, autoFinalize={AutoFinalize}", submissionDetailId, score, autoFinalize);
 
-                // Tinh lai TotalScore cua ExamSubmission
                 if (detail.ExamSubmissionId.HasValue)
                 {
                     await RecalculateTotalScoreAsync(db, detail.ExamSubmissionId.Value, stoppingToken);
                 }
 
-                // Doc lai ScoreObtained THAT SU vua duoc luu (khong gia dinh = score, vi
-                // autoFinalize=false thi no van la null, va ke ca khi autoFinalize=true, mot giao
-                // vien co the da cham tay truoc do khien ExecuteUpdateAsync o tren khong ghi de -
-                // FE dua vao gia tri that nay thay vi tu doan de hien thi dung trang thai "da chot"
-                // hay "chi la goi y AI".
                 var actualScoreObtained = await db.SubmissionDetails
                     .Where(c => c.Id == submissionDetailId)
                     .Select(c => c.ScoreObtained)
                     .FirstOrDefaultAsync(stoppingToken);
 
-                // Ban SignalR ve cho Giam khao dang xem man hinh
-                // Dung group user-{userId} cua ExamSubmission owner - Giam khao dang online se nhan duoc
                 var managerId = detail.ExamSubmission?.UserId ?? 0;
                 try
                 {
                     await hubContext.Clients
-                        .All  // Thong bao cho tat ca management users dang online
+                        .All
                         .SendAsync("AiGradingDone", new
                         {
                             submissionDetailId = detail.Id,
@@ -152,7 +134,6 @@ namespace BanTayVang.API.BackgroundJobs
                 }
                 catch (Exception hubEx)
                 {
-                    // SignalR loi khong nen lam hong luong chinh
                     _logger.LogWarning(hubEx, "SignalR push that bai cho SubmissionDetail {Id}", submissionDetailId);
                 }
             }
@@ -160,9 +141,6 @@ namespace BanTayVang.API.BackgroundJobs
             {
                 _logger.LogError(ex, "Loi khi AI cham SubmissionDetail {Id}", submissionDetailId);
 
-                // Danh dau Error de FE biet - KHONG dong ScoreObtained o day, de giao vien tu cham tay.
-                // Luu ly do loi vao AiComment (khac voi TeacherComment/ScoreObtained) de admin xem duoc
-                // nguyen nhan that su (vd sai model, sai API key, het quota...) ma khong anh huong diem.
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
@@ -183,10 +161,6 @@ namespace BanTayVang.API.BackgroundJobs
             }
         }
 
-        /// <summary>
-        /// Tinh lai TotalScore sau khi AI cham.
-        /// Su dung ExamSubmissionService.CalculateTotalScore (ham dung chung toan he thong).
-        /// </summary>
         private async Task RecalculateTotalScoreAsync(BanTayVangDbContext db, int examSubmissionId, CancellationToken ct)
         {
             var examSubmission = await db.ExamSubmissions

@@ -24,7 +24,7 @@ namespace BanTayVang.API.Services.Impl.Import
             bool isExamImport = false)
         {
             var parsedQuestions = new List<Question>();
-            var rows = worksheet.RowsUsed().Skip(1); // Bỏ qua header
+            var rows = worksheet.RowsUsed().Skip(1);
             int rowNumber = 1;
             var seenContents = new HashSet<string>();
 
@@ -37,13 +37,11 @@ namespace BanTayVang.API.Services.Impl.Import
                 rowNumber++;
                 try
                 {
-                    // 1. Nội dung câu hỏi (Cột 1)
                     var content = row.Cell(1).GetString().Trim();
                     if (string.IsNullOrWhiteSpace(content))
                         continue;
 
-                    // 2. Độ khó (Cột 2)
-                    string difficulty = "1"; // Mặc định là Dễ (1)
+                    string difficulty = "1";
                     if (!isExamImport)
                     {
                         var doKhoValStr = row.Cell(2).GetString().Trim().ToLowerInvariant();
@@ -52,24 +50,20 @@ namespace BanTayVang.API.Services.Impl.Import
                         else if (doKhoValStr == "1" || doKhoValStr.Contains("dễ") || doKhoValStr.Contains("de")) difficulty = "1";
                     }
 
-                    // 3. Kiểm tra trùng lặp
                     var standardizedContent = content.ToLower();
                     
-                    // Kiểm tra trùng lặp trong cùng file
                     if (!seenContents.Add(standardizedContent))
                     {
                         errors.Add($"Dòng {rowNumber}: Câu hỏi trùng lặp trong cùng file Excel — \"{content}\" — bỏ qua.");
                         continue;
                     }
 
-                    // Kiểm tra trùng lặp với CSDL (chỉ kiểm tra nếu không phải "Không thuộc ngân hàng")
                     if (existingByContent.TryGetValue(standardizedContent, out var existingQuestionId))
                     {
                         errors.Add($"Dòng {rowNumber}: Câu hỏi tự luận đã tồn tại trong CSDL (Id: {existingQuestionId}) — \"{content}\"");
                         continue;
                     }
 
-                    // 3. Đáp án mẫu (Cột 3 - Tùy chọn, để trống cũng được)
                     string? suggestedAnswer = null;
                     if (!isExamImport)
                     {
@@ -77,7 +71,6 @@ namespace BanTayVang.API.Services.Impl.Import
                         if (!string.IsNullOrWhiteSpace(sa)) suggestedAnswer = sa;
                     }
 
-                    // 4. Tạo thực thể câu hỏi (Không có lựa chọn)
                     var question = new Question
                     {
                         Content = content,
@@ -87,7 +80,7 @@ namespace BanTayVang.API.Services.Impl.Import
                         IsDeleted = false,
                         Department = department,
                         SuggestedAnswer = suggestedAnswer,
-                        QuestionOptions = new List<QuestionOption>() // Không có lựa chọn cho tự luận
+                        QuestionOptions = new List<QuestionOption>()
                     };
 
                     parsedQuestions.Add(question);
@@ -103,7 +96,6 @@ namespace BanTayVang.API.Services.Impl.Import
 
         public void GenerateTemplate(IXLWorksheet worksheet, bool isExamImport = false)
         {
-            // Thiết lập tiêu đề cột
             var headers = isExamImport
                 ? new[] { "Nội dung câu hỏi" }
                 : new[] { "Nội dung câu hỏi", "Độ khó", "Đáp án mẫu (Tùy chọn)" };
@@ -117,7 +109,7 @@ namespace BanTayVang.API.Services.Impl.Import
                 cell.Value = headers[c];
                 cell.Style.Font.Bold = true;
                 cell.Style.Font.FontColor = XLColor.White;
-                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#375623"); // Màu xanh lá sậm cho tự luận
+                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#375623");
                 cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
                 cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
@@ -125,7 +117,6 @@ namespace BanTayVang.API.Services.Impl.Import
             }
             worksheet.Row(1).Height = 35;
 
-            // Dòng dữ liệu mẫu
             var sampleRow = isExamImport
                 ? new object[] { "Trình bày kỹ thuật rửa tay ngoại khoa theo hướng dẫn của Bộ Y tế?" }
                 : new object[] { "Trình bày kỹ thuật rửa tay ngoại khoa theo hướng dẫn của Bộ Y tế?", "2", "(Tùy chọn) Theo chuẩn WHO: 6 bước rửa tay..." };

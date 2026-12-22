@@ -10,9 +10,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Grading & Result Reports controller
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
@@ -29,10 +26,6 @@ namespace BanTayVang.API.Controllers
             _logger = logger;
         }
 
-        /// <summary>
-        /// <summary>
-        /// Lấy chi tiết kết quả bài thi (kèm câu trả lời)
-        /// </summary>
         [HttpGet("result/{examSubmissionId}")]
         public async Task<ActionResult<BaseResponseDto<ExamResultDetailDto>>> GetResultDetail(int examSubmissionId)
         {
@@ -86,7 +79,7 @@ namespace BanTayVang.API.Controllers
                         result.Data.TotalScore = null;
                         result.Data.CorrectAnswers = null;
                         result.Data.Answers = new List<AnswerDetailDto>();
-                        result.Data.Pass = null; // chưa công bố thì không kết luận, không phải "không đạt"
+                        result.Data.Pass = null;
                     }
                 }
             }
@@ -94,9 +87,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Lấy danh sách kết quả của 1 đề thi (cho admin/teacher)
-        /// </summary>
         [HttpGet("exam/{examId}/results")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<ExamResultDetailDto>>>> GetResultsByExam(int examId)
@@ -121,9 +111,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Bảng xếp hạng (top performers) của 1 đề thi
-        /// </summary>
         [HttpGet("exam/{examId}/ranking")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<ExamResultDetailDto>>>> GetRanking(int examId, [FromQuery] int top = 50)
@@ -148,9 +135,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Chấm lại bài thi
-        /// </summary>
         [HttpPost("regrade/{examSubmissionId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<ExamResultDetailDto>>> Regrade(int examSubmissionId)
@@ -181,10 +165,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// GET /api/grading/pending-essay
-        /// Trả về danh sách bài thi còn câu tự luận chưa được chấm (cho Admin & Quản lý Khoa)
-        /// </summary>
         [HttpGet("pending-essay")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<object>>>> GetPendingEssay([FromQuery] bool isGraded = false)
@@ -221,7 +201,6 @@ namespace BanTayVang.API.Controllers
                         c.ScoreObtained == null));
             }
 
-            // Nếu là Quản lý Khoa thì lọc theo khoa của mình
             if (myDepartment != null)
             {
                 pendingQuery = pendingQuery.Where(b =>
@@ -248,7 +227,6 @@ namespace BanTayVang.API.Controllers
                     CorrectAnswers = b.CorrectAnswers,
                     TotalQuestions = b.TotalQuestions,
                     Status = b.Status,
-                    // Đếm số câu tự luận chưa chấm
                     UngradedEssayQuestions = b.SubmissionDetails.Count(c =>
                         c.Question != null &&
                         c.Question.QuestionCategory != null &&
@@ -321,7 +299,6 @@ namespace BanTayVang.API.Controllers
                     CorrectAnswerContent = c.Question.QuestionOptions.FirstOrDefault(o => o.IsCorrect == true) != null ? c.Question.QuestionOptions.FirstOrDefault(o => o.IsCorrect == true)!.Content : null,
                     ScoreObtained = c.ScoreObtained,
                     TeacherComment = c.TeacherComment,
-                    // AI Grading fields
                     AiScore = c.AiScore,
                     AiComment = c.AiComment,
                     AiGradingStatus = c.AiGradingStatus
@@ -336,9 +313,6 @@ namespace BanTayVang.API.Controllers
             });
         }
 
-        /// <summary>
-        /// Chấm thủ công câu tự luận
-        /// </summary>
         [HttpPost("manual-grade")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto>> ManualGrade([FromBody] ManualGradingDto dto)
@@ -373,9 +347,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Auto-grade tất cả bài thi chưa chấm
-        /// </summary>
         [HttpPost("auto-grade-all")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<int>>> AutoGradeAll()
@@ -385,11 +356,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Kích hoạt AI chấm hàng loạt câu tự luận (async - trả về ngay, Worker xử lý nền).
-        /// POST /api/grading/ai-grade-batch
-        /// Body: { "submissionDetailIds": [1, 2, 3] }
-        /// </summary>
         [HttpPost("ai-grade-batch")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto>> AiGradeBatch(
@@ -402,7 +368,6 @@ namespace BanTayVang.API.Controllers
             if (dto.SubmissionDetailIds.Count > 200)
                 return BadRequest(new BaseResponseDto { Success = false, Message = "Tối đa 200 câu mỗi lần" });
 
-            // Chỉ chấm các câu chưa có điểm (ScoreObtained == null)
             var detailsQuery = _db.SubmissionDetails
                 .Include(c => c.ExamSubmission!).ThenInclude(b => b.User)
                 .Include(c => c.ExamSubmission!).ThenInclude(b => b.ExamPaper)
@@ -424,12 +389,10 @@ namespace BanTayVang.API.Controllers
             if (!details.Any())
                 return Ok(new BaseResponseDto { Success = true, Message = "Không có câu nào cần chấm (tất cả đã có điểm)" });
 
-            // Cập nhật trạng thái → Pending để FE biết đang xử lý
             foreach (var d in details)
                 d.AiGradingStatus = "Pending";
             await _db.SaveChangesAsync();
 
-            // Đẩy vào Queue - Worker sẽ xử lý ngầm
             foreach (var id in details.Select(d => d.Id))
                 await queue.EnqueueAsync(id, dto.AutoFinalize);
 
@@ -442,9 +405,6 @@ namespace BanTayVang.API.Controllers
             });
         }
 
-        /// <summary>
-        /// Export kết quả của 1 đề thi ra Excel
-        /// </summary>
         [HttpGet("exam/{examId}/export")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> ExportExamResults(int examId)
@@ -530,9 +490,6 @@ namespace BanTayVang.API.Controllers
                 fileName);
         }
 
-        /// <summary>
-        /// Export bảng xếp hạng ra Excel
-        /// </summary>
         [HttpGet("exam/{examId}/ranking/export")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> ExportRanking(int examId, [FromQuery] int top = 50)
@@ -600,9 +557,6 @@ namespace BanTayVang.API.Controllers
                 fileName);
         }
 
-        /// <summary>
-        /// Export các bài thi được chọn ra Excel (kèm theo số lần thi tương ứng hiển thị trên UI)
-        /// </summary>
         [HttpPost("export-selected")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> ExportSelected([FromBody] List<SelectedExportItemDto> items)
@@ -619,7 +573,6 @@ namespace BanTayVang.API.Controllers
                 .Where(b => ExamSubmissionIds.Contains(b.Id))
                 .ToListAsync();
 
-            // Maintain the original order sent from frontend
             var orderedBaithis = items
                 .Select(item => new {
                     Item = item,
@@ -631,7 +584,6 @@ namespace BanTayVang.API.Controllers
             if (!orderedBaithis.Any())
                 return NotFound(new { success = false, message = "Không tìm thấy dữ liệu bài thi để xuất" });
 
-            // DeptManager check
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
@@ -714,9 +666,6 @@ namespace BanTayVang.API.Controllers
                 fileName);
         }
 
-        /// <summary>
-        /// Lấy kết quả thi phân cấp theo Kỳ thi (cho DeptManager & Admin)
-        /// </summary>
         [HttpGet("by-exam-campaign/{examCampaignId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<ExamResultDetailDto>>>> GetByKyThi(int examCampaignId)
@@ -754,9 +703,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// PUT /api/grading/danh-gia/{examSubmissionId} — Quản lý khoa đánh giá thí sinh
-        /// </summary>
         [HttpPut("evaluate/{examSubmissionId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> EvaluateCandidate(int examSubmissionId, [FromBody] DanhGiaThiSinhDto dto)
@@ -787,15 +733,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        // =====================================================================
-        // TÍNH NĂNG MỚI: Công bố điểm cho từng thí sinh cụ thể
-        // =====================================================================
-
-        /// <summary>
-        /// POST /api/grading/publish-single/{examSubmissionId}
-        /// Admin hoặc Quản lý khoa công bố điểm cho 1 thí sinh cụ thể.
-        /// Ghi nhận vào bảng ExamSubmission.IsIndividualResultPublished = true.
-        /// </summary>
         [HttpPost("publish-single/{examSubmissionId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> PublishSingle(int examSubmissionId)
@@ -812,7 +749,6 @@ namespace BanTayVang.API.Controllers
                 return BadRequest(new BaseResponseDto { Success = false, Message = "Chỉ có thể công bố điểm cho bài thi đã nộp" });
             }
 
-            // DeptManager chỉ được công bố bài thi của khoa mình hoặc nếu quản lý đề thi/kỳ thi đó
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
@@ -855,10 +791,6 @@ namespace BanTayVang.API.Controllers
             });
         }
 
-        /// <summary>
-        /// POST /api/grading/unpublish-single/{examSubmissionId}
-        /// Thu hồi công bố điểm của 1 thí sinh.
-        /// </summary>
         [HttpPost("unpublish-single/{examSubmissionId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> UnpublishSingle(int examSubmissionId)

@@ -11,9 +11,6 @@ using BanTayVang.API.Attributes;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Exam controller
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [RequireAuth]
@@ -34,7 +31,6 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<ExamPaperDto>>>> GetAllExams([FromQuery] string? status = null)
         {
-            // DeptManager: auto-scope to their Department
             string? department = null;
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
@@ -270,17 +266,11 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Lưu nhiều đáp án cho 1 câu hỏi (Multiple correct answers)
-        /// </summary>
         [HttpPost("answer-multiple")]
         public async Task<ActionResult<BaseResponseDto>> SaveMultipleAnswer([FromBody] SubmitMultipleAnswerDto dto)
         {
             var userId = GetCurrentUserIdOrDefault();
 
-            // OWASP A01: Broken Access Control - Verify ownership BEFORE mutating any data.
-            // Without this, a caller could pass another user's ExamSubmissionId and the
-            // RemoveRange below would delete that user's saved answers.
             var ownsSubmission = await _context.ExamSubmissions
                 .AsNoTracking()
                 .AnyAsync(b => b.Id == dto.ExamSubmissionId && b.UserId == userId);
@@ -293,7 +283,6 @@ namespace BanTayVang.API.Controllers
 
             if (dto.SelectedOptionId == null || !dto.SelectedOptionId.Any())
             {
-                // No choices selected – save as essay/empty answer (single row upsert)
                 var answerDto = new SubmitAnswerDto
                 {
                     ExamSubmissionId = dto.ExamSubmissionId,
@@ -415,9 +404,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Lấy danh sách bài thi đã nộp (Completed) của user hiện tại
-        /// </summary>
         [HttpGet("my-results")]
         public async Task<ActionResult<BaseResponseDto<List<ExamSubmissionDto>>>> GetMyResults()
         {
@@ -426,9 +412,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Get current user ID from JWT context, default to 1 (admin) if not authenticated
-        /// </summary>
         private int GetCurrentUserIdOrDefault()
         {
             var userId = HttpContext.Items["UserId"] as int?;
@@ -436,9 +419,6 @@ namespace BanTayVang.API.Controllers
                 throw new UnauthorizedAccessException("Không tìm thấy thông tin người dùng trong session");
             return userId.Value;
         }
-        /// <summary>
-        /// GET /api/Exam/{id}/preview — Xem trước đề thi với đầy đủ câu hỏi và đáp án (Admin + DeptManager)
-        /// </summary>
         [HttpGet("{id}/preview")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<ExamPreviewDto>>> PreviewExam(int id)
@@ -462,9 +442,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// GET /api/Exam/{id}/preview-print — HTML printable version của đề thi
-        /// </summary>
         [HttpGet("{id}/preview-print")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<IActionResult> PreviewPrint(int id)
@@ -543,6 +520,5 @@ namespace BanTayVang.API.Controllers
             sb.AppendLine("</body></html>");
             return sb.ToString();
         }
-
     }
 }

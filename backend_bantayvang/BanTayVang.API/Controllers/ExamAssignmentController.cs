@@ -10,9 +10,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Exam assignment controller - admin assigns users to exams & extends time
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [RequireAuth]
@@ -27,9 +24,6 @@ namespace BanTayVang.API.Controllers
             _context = context;
         }
 
-        /// <summary>
-        /// Lấy danh sách thí sinh được phân công cho 1 đề thi
-        /// </summary>
         [HttpGet("exam/{examId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<ExamAssignmentDto>>>> GetByExam(int examId)
@@ -48,9 +42,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Lấy danh sách đề thi mà 1 user được phân công
-        /// </summary>
         [HttpGet("user/{userId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<ExamAssignmentDto>>>> GetByUser(int userId)
@@ -69,9 +60,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Lấy đề thi của user hiện tại
-        /// </summary>
         [HttpGet("my-exams")]
         public async Task<ActionResult<BaseResponseDto<List<ExamAssignmentDto>>>> GetMyExams()
         {
@@ -81,9 +69,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Phân công nhiều thí sinh cho 1 đề thi
-        /// </summary>
         [HttpPost("assign")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<int>>> AssignUsers([FromBody] CreateExamAssignmentDto dto)
@@ -96,14 +81,12 @@ namespace BanTayVang.API.Controllers
                     return Forbid();
                 }
 
-                // Check if the exam belongs to their department
                 var exam = await _context.ExamPapers.FindAsync(dto.ExamId);
                 if (exam == null || exam.Department != myDepartment)
                 {
                     return Forbid();
                 }
 
-                // Check if all assigned users belong to their department
                 if (dto.UserIds != null && dto.UserIds.Any())
                 {
                     var usersCount = await _context.Users
@@ -120,9 +103,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Hủy phân công 1 thí sinh
-        /// </summary>
         [HttpDelete("{assignmentId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto>> Remove(int assignmentId)
@@ -144,9 +124,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Kiểm tra user có được phân công cho đề thi không
-        /// </summary>
         [HttpGet("check/{examId}/{userId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<bool>>> CheckAssignment(int examId, int userId)
@@ -165,9 +142,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Gia hạn thời gian làm bài cho 1 thí sinh
-        /// </summary>
         [HttpPost("extend-time")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto>> ExtendTime([FromBody] ExtendExamTimeDto dto)

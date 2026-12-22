@@ -28,20 +28,17 @@ export function BulkEssayGradingPage() {
     try {
       localStorage.setItem('aiGrading_autoFinalize', String(value))
     } catch {
-      // localStorage co the bi chan (private mode...) - khong sao, chi mat nho lua chon lan sau
     }
   }
 
   const [items, setItems] = useState<BulkEssayItem[]>([])
   const [loading, setLoading] = useState(false)
   
-  // Track open comment boxes
   const [openComments, setOpenComments] = useState<Record<number, boolean>>({})
   const [comments, setComments] = useState<Record<number, string>>({})
   const [gradingIds, setGradingIds] = useState<Record<number, boolean>>({})
   const [aiSubmitting, setAiSubmitting] = useState(false)
   
-  // Ref array for scrolling
   const itemRefs = useRef<Record<number, HTMLDivElement | null>>({})
 
   async function loadItems() {
@@ -55,7 +52,6 @@ export function BulkEssayGradingPage() {
       
       if (res.data?.success && res.data.data) {
         setItems(res.data.data)
-        // Initialize comments
         const initComments: Record<number, string> = {}
         res.data.data.forEach((item: BulkEssayItem) => {
           if (item.teacherComment) {
@@ -75,9 +71,6 @@ export function BulkEssayGradingPage() {
     loadItems()
   }, [examCampaignId, examId, ungradedOnly])
 
-  // Lang nghe ket qua AI cham tra ve realtime qua SignalR (su kien "AiGradingDone" duoc
-  // use-realtime-notifications.ts phat lai thanh custom event "ai-grading:done").
-  // Cap nhat ngay item tuong ung thay vi phai cho polling.
   useEffect(() => {
     function handleAiGradingDone(e: Event) {
       const detail = (e as CustomEvent).detail as {
@@ -95,9 +88,6 @@ export function BulkEssayGradingPage() {
               aiGradingStatus: 'Done',
               aiScore: detail.aiScore ?? item.aiScore,
               aiComment: detail.aiComment ?? item.aiComment,
-              // Dung dung gia tri ScoreObtained thuc te backend vua tra ve - KHONG tu doan bang
-              // aiScore nua, vi che do "AI goi y, nguoi cham duyet lai" (autoFinalize=false) co chu
-              // dich de ScoreObtained = null cho toi khi nguoi cham bam chon diem tay.
               scoreObtained: detail.scoreObtained !== undefined ? detail.scoreObtained : item.scoreObtained,
             }
           : item
@@ -108,9 +98,6 @@ export function BulkEssayGradingPage() {
     return () => window.removeEventListener('ai-grading:done', handleAiGradingDone)
   }, [])
 
-  // Du phong cho truong hop SignalR bi mat ket noi tam thoi / bo lo su kien: neu con cau nao
-  // dang o trang thai Pending/Processing, tu dong tai lai dinh ky de khong bi "ket" mai mai
-  // (truoc day chi co 1 lan setTimeout 15s duy nhat sau khi bam "AI Cham").
   useEffect(() => {
     const hasPending = items.some(i => i.aiGradingStatus === 'Pending' || i.aiGradingStatus === 'Processing')
     if (!hasPending) return
@@ -133,8 +120,6 @@ export function BulkEssayGradingPage() {
       })
       if (res.data.success) {
         setItems(prev => prev.map(item => item.submissionDetailId === id ? { ...item, scoreObtained: score } : item))
-        // Không alert — đổi màu nút là feedback đủ
-        // Auto-scroll to next ungraded item
         if (score !== null) {
           const nextItemIndex = items.findIndex((item, idx) => idx > index && item.scoreObtained === null)
           if (nextItemIndex !== -1) {
@@ -161,7 +146,6 @@ export function BulkEssayGradingPage() {
         comment: comments[id] || undefined
       })
       if (res.data.success) {
-        // Không alert khi thành công — nười chấm thấy textarea giữ nguyên là đủ feedback
       } else {
         toast.error(res.data.message || 'Lỗi lưu nhận xét')
       }
@@ -200,9 +184,6 @@ export function BulkEssayGradingPage() {
     try {
       const res = await gradingApi.aiGradeBatch(ungradedIds, autoFinalize)
       if (res.data.success) {
-        // Cập nhật trạng thái local ngay lập tức để FE hiện spinner.
-        // Kết quả thật sẽ về qua sự kiện realtime "ai-grading:done" hoặc qua polling dự phòng
-        // (xem các useEffect ở trên) — không còn phụ thuộc vào 1 lần setTimeout cố định 15s nữa.
         setItems(prev => prev.map(item =>
           ungradedIds.includes(item.submissionDetailId)
             ? { ...item, aiGradingStatus: 'Pending' }
@@ -319,7 +300,6 @@ export function BulkEssayGradingPage() {
                 </div>
               )}
 
-              {/* AI Grading Status & Suggestion */}
               {(item.aiGradingStatus === 'Pending' || item.aiGradingStatus === 'Processing') && (
                 <div className="flex items-center gap-2 text-xs text-info bg-info/10 p-2 rounded-lg mb-3 border border-info/20">
                   <Loader2 className="h-3 w-3 animate-spin" />

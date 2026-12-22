@@ -2,10 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BanTayVang.API.DTOs.Exam
 {
-    /// <summary>
-    /// DTO for updating exam with security validation
-    /// Follows OWASP input validation standards
-    /// </summary>
     public class UpdateExamPaperDto
     {
         [Required(ErrorMessage = "Exam ID is required")]
@@ -18,7 +14,6 @@ namespace BanTayVang.API.DTOs.Exam
         public string ExamPaperCode { get; set; } = string.Empty;
 
         [StringLength(255, MinimumLength = 5, ErrorMessage = "Exam name must be 5-255 characters")]
-        // OWASP: Prevent XSS
         [RegularExpression(@"^[^<>""'%;()&+]*$", ErrorMessage = "Exam name contains invalid characters")]
         public string? ExamPaperName { get; set; }
 
@@ -30,27 +25,18 @@ namespace BanTayVang.API.DTOs.Exam
         [RegularExpression("^(Draft|Active|Inactive|Archived|Published)$", ErrorMessage = "Invalid status")]
         public string Status { get; set; } = "Draft";
 
-        // OWASP: Validate question IDs to prevent injection
         public List<int> QuestionIds { get; set; } = new();
 
-        // Audit fields
         public int UpdatedBy { get; set; }
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
         public string? LyDoCapNhat { get; set; }
 
-        /// <summary>
-        /// Kỳ thi liên kết
-        /// </summary>
         public int? ExamCampaignId { get; set; }
 
-        /// <summary>
-        /// Custom validation for business rules
-        /// </summary>
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             var results = new List<ValidationResult>();
 
-            // OWASP: Validate start time is not in the past (with tolerance)
             if (StartTime.HasValue && StartTime.Value < DateTime.UtcNow.AddMinutes(-5))
             {
                 results.Add(new ValidationResult(
@@ -58,7 +44,6 @@ namespace BanTayVang.API.DTOs.Exam
                     new[] { nameof(StartTime) }));
             }
 
-            // OWASP: Validate reasonable number of questions
             if (QuestionIds.Count > 200)
             {
                 results.Add(new ValidationResult(
@@ -66,7 +51,6 @@ namespace BanTayVang.API.DTOs.Exam
                     new[] { nameof(QuestionIds) }));
             }
 
-            // OWASP: Validate question IDs are positive
             if (QuestionIds.Any(id => id <= 0))
             {
                 results.Add(new ValidationResult(

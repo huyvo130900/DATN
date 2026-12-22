@@ -244,8 +244,6 @@ export function UsersPage() {
               <RefreshCw className="h-4 w-4 mr-1" />
               Làm mới
             </Button>
-            {/* Nhập từ Excel gọi UserController.ImportUsers, hiện chỉ AdminOnly ở backend -
-                Quản lý khoa bấm vào sẽ luôn nhận lỗi 403, nên ẩn hẳn thay vì để nút chết. */}
             {!isDeptManager && (
               <Button
                 variant="outline"
@@ -279,8 +277,6 @@ export function UsersPage() {
             </div>
           )}
         </div>
-        {/* Thùng rác chỉ có ý nghĩa khi có thể khôi phục/xóa vĩnh viễn - cả hai đều AdminOnly
-            ở backend, nên ẩn luôn mục này với Quản lý khoa thay vì cho vào xem rồi bấm gì cũng lỗi. */}
         {!isDeptManager && (
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox
@@ -298,9 +294,6 @@ export function UsersPage() {
         onEdit={handleEdit}
         onToggleStatus={handleToggleStatus}
         onResetPassword={(user) => setResetPwUser(user)}
-        // DeleteUser/RestoreUser/HardDeleteUser đều AdminOnly ở backend - Quản lý khoa chỉ có
-        // ManagementOnly (Create/Update/ToggleStatus/ResetPassword/bulk-delete mềm), nên không
-        // truyền 3 handler này xuống bảng để UserTable tự ẩn nút tương ứng (đã là prop optional).
         onDelete={isDeptManager ? undefined : handleDelete}
         onRestore={isDeptManager ? undefined : handleRestore}
         onHardDelete={isDeptManager ? undefined : handleHardDelete}
@@ -309,7 +302,6 @@ export function UsersPage() {
         onSelectAll={handleSelectAll}
       />
 
-      {/* Pagination */}
       <div className="flex items-center justify-between mt-4 flex-wrap gap-3">
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Hiển thị</span>
@@ -354,7 +346,6 @@ export function UsersPage() {
           </div>
         )}
       </div>
-
 
       <UserFormDialog
         open={formOpen}

@@ -64,7 +64,6 @@ export const getKyThiSchema = (isEdit: boolean, initialStart?: string | null, in
     }
     const start = new Date(data.startTime)
     const now = new Date()
-    // 2 minutes buffer for latency
     now.setMinutes(now.getMinutes() - 2)
     return start >= now
   }, {
@@ -78,7 +77,6 @@ export const getKyThiSchema = (isEdit: boolean, initialStart?: string | null, in
     }
     const end = new Date(data.endTime)
     const now = new Date()
-    // 2 minutes buffer for latency
     now.setMinutes(now.getMinutes() - 2)
     return end >= now
   }, {

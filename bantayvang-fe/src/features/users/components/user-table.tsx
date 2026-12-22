@@ -197,7 +197,6 @@ function RoleBadge({ role }: { role: string | null }) {
     DeptManager: { variant: 'info', label: 'Quản lý Khoa' },
     Student: { variant: 'success', label: 'Thí sinh' },
     ThiSinhNgoai: { variant: 'warning', label: 'Thí sinh ngoài' },
-    // Obsolete — keep for backward compat display
     Teacher: { variant: 'neutral', label: 'Teacher (cũ)' },
     Supervisor: { variant: 'neutral', label: 'Supervisor (cũ)' },
   }

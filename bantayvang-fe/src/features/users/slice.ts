@@ -133,12 +133,6 @@ export const hardDeleteUser = createAsyncThunk(
   }
 )
 
-// BUG FIX: these two thunks used to discard the backend's response entirely and just return the
-// original `ids` array back to the caller on success - so when the server skipped some users
-// (DeptManager selecting a user outside their department, or an Admin account that bulk-delete
-// always skips) and returned a message with the REAL count, the UI had no way to know and showed
-// a hardcoded "Đã xóa {selectedIds.length} tài khoản thành công" - overstating how many accounts
-// were actually affected. Now returns the server's own message so the caller can display it.
 export const bulkDeleteUsers = createAsyncThunk(
   'users/bulkDeleteUsers',
   async (ids: number[], { rejectWithValue }) => {
@@ -210,7 +204,6 @@ const usersSlice = createSlice({
         }
       })
       .addCase(deleteUser.fulfilled, (state, action) => {
-        // Nếu đang xem thùng rác thì đánh dấu isDeleted, nếu không thì xóa khỏi list
         if (state.filter.includeDeleted) {
           const index = state.users.findIndex((u) => u.id === action.payload)
           if (index !== -1) {

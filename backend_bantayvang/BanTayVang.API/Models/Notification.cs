@@ -3,9 +3,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BanTayVang.API.Models
 {
-    /// <summary>
-    /// Notification entity
-    /// </summary>
     public class Notification
     {
         [Key]

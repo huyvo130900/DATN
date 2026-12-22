@@ -2,9 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BanTayVang.API.DTOs.Auth
 {
-    /// <summary>
-    /// DTO for user registration
-    /// </summary>
     public class RegisterDto
     {
         [Required(ErrorMessage = "Tên đăng nhập không được để trống")]
@@ -27,19 +24,10 @@ namespace BanTayVang.API.DTOs.Auth
         [StringLength(255, ErrorMessage = "Họ tên tối đa 255 ký tự")]
         public string FullName { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Optional: Mã nhân viên
-        /// </summary>
         public string? EmployeeCode { get; set; }
 
-        /// <summary>
-        /// Optional: Chức danh
-        /// </summary>
         public string? JobTitle { get; set; }
 
-        /// <summary>
-        /// Optional: Khoa/Phòng
-        /// </summary>
         public string? Department { get; set; }
     }
 }

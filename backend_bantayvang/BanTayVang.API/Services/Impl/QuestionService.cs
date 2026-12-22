@@ -13,9 +13,6 @@ using System.Text.RegularExpressions;
 
 namespace BanTayVang.API.Services.Impl
 {
-    /// <summary>
-    /// Question service implementation following SOLID principles and OWASP security
-    /// </summary>
     public class QuestionService : IQuestionService
     {
         private readonly IQuestionRepository _questionRepository;
@@ -53,10 +50,9 @@ namespace BanTayVang.API.Services.Impl
             {
                 _logger.LogInformation("Getting filtered questions with filter: {@Filter}", filter);
 
-                // OWASP A03: Injection - Input validation
                 if (filter.PageSize > 100)
                 {
-                    filter.PageSize = 100; // Limit page size to prevent DoS
+                    filter.PageSize = 100;
                 }
 
                 if (filter.PageNumber < 1)
@@ -111,7 +107,6 @@ namespace BanTayVang.API.Services.Impl
             {
                 _logger.LogInformation("Getting question by ID: {QuestionId}", id);
 
-                // OWASP A01: Broken Access Control - Input validation
                 if (id <= 0)
                 {
                     return new BaseResponseDto<QuestionDto>
@@ -163,7 +158,6 @@ namespace BanTayVang.API.Services.Impl
             {
                 _logger.LogInformation("Creating question for user {UserId}", createdBy);
 
-                // OWASP A03: Injection - Input validation and sanitization
                 if (string.IsNullOrWhiteSpace(createDto.Content))
                 {
                     return new BaseResponseDto<QuestionDto>
@@ -193,7 +187,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // Kiểm tra câu hỏi trùng nội dung (so sánh không phân biệt hoa thường, bỏ khoảng trắng thừa)
                 var standardizedContent = createDto.Content.Trim().ToLower();
                 var duplicate = await _questionRepository.FindDuplicateAsync(standardizedContent, createDto.Department);
                 if (duplicate != null)
@@ -205,7 +198,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // OWASP A04: Insecure Design - Transaction integrity
                 using var transaction = await _questionRepository.BeginTransactionAsync();
                 try
                 {
@@ -243,7 +235,6 @@ namespace BanTayVang.API.Services.Impl
                         $"User {createdBy} created question {savedQuestion.Id}", 
                         createdBy, "Info");
 
-                    // Get the complete question with choices
                     var completeQuestion = await _questionRepository.GetWithChoicesAsync(savedQuestion.Id);
                     var result = _mapper.Map<QuestionDto>(completeQuestion);
 
@@ -283,7 +274,6 @@ namespace BanTayVang.API.Services.Impl
             {
                 _logger.LogInformation("Updating question {QuestionId} by user {UserId}", updateDto.Id, updatedBy);
 
-                // OWASP A01: Broken Access Control - Verify question exists
                 var existingQuestion = await _questionRepository.GetWithChoicesAsync(updateDto.Id);
                 if (existingQuestion == null)
                 {
@@ -294,7 +284,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // OWASP A03: Injection - Input validation
                 if (string.IsNullOrWhiteSpace(updateDto.Content))
                 {
                     return new BaseResponseDto<QuestionDto>
@@ -304,7 +293,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // Kiểm tra câu hỏi trùng nội dung cho update (tránh trùng với câu hỏi khác)
                 var standardizedContent = updateDto.Content.Trim().ToLower();
                 var duplicate = await _questionRepository.FindDuplicateAsync(standardizedContent, updateDto.Department);
                 if (duplicate != null && duplicate.Id != updateDto.Id)
@@ -339,11 +327,9 @@ namespace BanTayVang.API.Services.Impl
                     }
                 }
 
-                // OWASP A04: Insecure Design - Transaction integrity
                 using var transaction = await _questionRepository.BeginTransactionAsync();
                 try
                 {
-                    // Update question
                     existingQuestion.Content = SanitizeHtmlContent(updateDto.Content);
                     existingQuestion.QuestionCategoryId = newCategoryId;
                     existingQuestion.Difficulty = MapDifficultyToDb(updateDto.Difficulty ?? updateDto.Level);
@@ -367,7 +353,6 @@ namespace BanTayVang.API.Services.Impl
                     }
                     else if (updateDto.Options != null && updateDto.Options.Any())
                     {
-                        // Remove existing choices
                         await _questionOptionRepository.DeleteByQuestionIdAsync(updateDto.Id);
 
                         await _questionOptionRepository.AddRangeAsync(updateDto.Options.Select(choiceDto => new QuestionOption
@@ -385,7 +370,6 @@ namespace BanTayVang.API.Services.Impl
                         $"User {updatedBy} updated question {updateDto.Id}", 
                         updatedBy, "Info");
 
-                    // Get the updated question
                     var updatedQuestion = await _questionRepository.GetWithChoicesAsync(updateDto.Id);
                     var result = _mapper.Map<QuestionDto>(updatedQuestion);
 
@@ -425,7 +409,6 @@ namespace BanTayVang.API.Services.Impl
             {
                 _logger.LogInformation("Deleting question {QuestionId} by user {UserId}", id, updatedBy);
 
-                // OWASP A01: Broken Access Control - Verify question exists
                 var question = await _questionRepository.GetByIdAsync(id);
                 if (question == null)
                 {
@@ -436,7 +419,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // Soft delete - mark as deleted instead of hard delete
                 question.IsDeleted = true;
                 question.UpdatedBy = updatedBy;
                 question.UpdatedAt = DateTime.UtcNow.AddHours(7);
@@ -542,7 +524,6 @@ namespace BanTayVang.API.Services.Impl
             {
                 _logger.LogInformation("Importing questions from Excel for user {UserId}, khoa: {Khoa}, loai: {Loai}", createdBy, department, questionCategoryId);
 
-                // OWASP A08: Software and Data Integrity Failures - File validation
                 if (file == null || file.Length == 0)
                 {
                     return new BaseResponseDto<List<QuestionDto>>
@@ -552,7 +533,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // Validate file type
                 var allowedExtensions = new[] { ".xlsx", ".xls" };
                 var fileExtension = Path.GetExtension(file.FileName).ToLowerInvariant();
                 if (!allowedExtensions.Contains(fileExtension))
@@ -564,7 +544,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // Validate file size (max 10MB)
                 if (file.Length > 10 * 1024 * 1024)
                 {
                     return new BaseResponseDto<List<QuestionDto>>
@@ -574,7 +553,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // Lấy loại câu hỏi từ DB để xác định Strategy
                 var questionCategory = await _categoryRepository.GetByIdAsync(questionCategoryId);
                 if (questionCategory == null)
                 {
@@ -588,7 +566,6 @@ namespace BanTayVang.API.Services.Impl
                 IQuestionImportStrategy strategy;
                 try
                 {
-                    // Dùng CategoryName từ DB thay vì hardcode ID — an toàn khi xóa/tạo lại loại câu hỏi
                     strategy = _strategyFactory.GetStrategy(questionCategory.CategoryName ?? "");
                 }
                 catch (Exception ex)
@@ -611,10 +588,8 @@ namespace BanTayVang.API.Services.Impl
                                     ?? workbook.Worksheets.First(ws =>
                                         !ws.Name.Equals("HUONG_DAN", StringComparison.OrdinalIgnoreCase));
 
-                    // Gọi strategy để phân tích cú pháp
                     var parsedEntities = await strategy.ParseAndValidateAsync(worksheet, createdBy, department, errors, isExamImport);
 
-                    // Kiểm tra số lượng hợp lệ (yêu cầu từ user: nếu không đúng phải thông báo lỗi ngay)
                     if (expectedCount.HasValue && parsedEntities.Count != expectedCount.Value)
                     {
                         var msg = $"Số lượng câu hỏi trong file Excel ({parsedEntities.Count} câu hợp lệ) không khớp với cấu hình kỳ thi ({expectedCount.Value} câu).";
@@ -631,7 +606,6 @@ namespace BanTayVang.API.Services.Impl
                         };
                     }
 
-                    // Nếu có bất kỳ lỗi nào, CHẶN lưu (strict mode) để tránh Partial Import
                     if (errors.Any())
                     {
                         return new BaseResponseDto<List<QuestionDto>>
@@ -665,7 +639,6 @@ namespace BanTayVang.API.Services.Impl
 
                             var savedIds = parsedEntities.Select(e => e.Id).Where(id => id > 0).ToList();
                             var savedQuestions = await _questionRepository.GetWithChoicesByIdsAsync(savedIds);
-                            // Giữ đúng thứ tự dòng trong file Excel như vòng lặp cũ
                             var byId = savedQuestions.ToDictionary(q => q.Id);
                             foreach (var id in savedIds)
                             {
@@ -751,7 +724,6 @@ namespace BanTayVang.API.Services.Impl
                 IQuestionImportStrategy strategy;
                 try
                 {
-                    // Dùng CategoryName từ DB thay vì hardcode ID — an toàn khi xóa/tạo lại loại câu hỏi
                     strategy = _strategyFactory.GetStrategy(questionCategory.CategoryName ?? "");
                 }
                 catch (Exception ex)
@@ -765,7 +737,6 @@ namespace BanTayVang.API.Services.Impl
 
                 using var workbook = new ClosedXML.Excel.XLWorkbook();
 
-                // 1. Sheet hướng dẫn
                 var wsGuide = workbook.Worksheets.Add("HUONG_DAN");
                 wsGuide.Cell("A1").Value = $"TEMPLATE IMPORT CÂU HỎI — LOẠI: {(questionCategory.CategoryName ?? "").ToUpper()}";
                 wsGuide.Cell("A1").Style.Font.Bold = true;
@@ -783,7 +754,6 @@ namespace BanTayVang.API.Services.Impl
                 wsGuide.Column(1).Width = 20;
                 wsGuide.Column(2).Width = 70;
 
-                // 2. Sheet dữ liệu
                 var ws = workbook.Worksheets.Add("IMPORT_CAU_HOI");
                 strategy.GenerateTemplate(ws, isExamImport);
 
@@ -813,10 +783,9 @@ namespace BanTayVang.API.Services.Impl
             {
                 _logger.LogInformation("Getting {Count} random questions (categoryId={CategoryId})", count, categoryId);
 
-                // OWASP A04: Insecure Design - Limit random question count
                 if (count > 100)
                 {
-                    count = 100; // Prevent DoS
+                    count = 100;
                 }
 
                 if (count <= 0)
@@ -867,9 +836,6 @@ namespace BanTayVang.API.Services.Impl
 
         #region Private Helper Methods
 
-        /// <summary>
-        /// OWASP A03: Injection - Sanitize HTML content to prevent XSS
-        /// </summary>
         private static readonly Regex DangerousTagPattern = new(
             @"<\s*(script|iframe|object|embed|svg|link|meta|style)\b[^>]*>",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -883,7 +849,6 @@ namespace BanTayVang.API.Services.Impl
             if (string.IsNullOrEmpty(content))
                 return content;
 
-            // Basic HTML sanitization - in production, use a proper HTML sanitizer like HtmlSanitizer
             var sanitized = DangerousTagPattern.Replace(content, m => System.Net.WebUtility.HtmlEncode(m.Value));
             sanitized = DangerousAttrOrProtocolPattern.Replace(sanitized, "blocked:");
             return sanitized.Trim();
@@ -928,7 +893,6 @@ namespace BanTayVang.API.Services.Impl
                 if (questions.Count == 0)
                     return new BaseResponseDto<List<QuestionDto>> { Success = false, Message = "Không tìm thấy câu hỏi nào trong file Word. Kiểm tra lại định dạng tiêu đề câu hỏi (vd: \"Câu 1:\")." };
 
-                // Lưu câu hỏi hợp lệ vào DB với transaction
                 var saved = new List<Question>();
                 using var transaction = await _questionRepository.BeginTransactionAsync();
                 try

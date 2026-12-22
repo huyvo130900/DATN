@@ -39,7 +39,6 @@ export const logout = createAsyncThunk(
         await authApi.logout(refreshToken)
       }
     } catch {
-      // Logout locally even if API fails
     }
   }
 )
@@ -78,7 +77,6 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Login
       .addCase(login.pending, (state) => {
         state.isLoading = true
         state.error = null
@@ -96,7 +94,6 @@ const authSlice = createSlice({
         state.isLoading = false
         state.error = action.payload as string
       })
-      // Logout
       .addCase(logout.fulfilled, (state) => {
         state.user = null
         state.accessToken = null
@@ -105,7 +102,6 @@ const authSlice = createSlice({
         localStorage.removeItem('accessToken')
         localStorage.removeItem('refreshToken')
       })
-      // Fetch current user
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.user = action.payload
         state.isAuthenticated = true

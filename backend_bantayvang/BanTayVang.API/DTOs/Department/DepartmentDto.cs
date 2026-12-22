@@ -45,9 +45,6 @@ namespace BanTayVang.API.DTOs.Department
 
     public class AssignManagerDto
     {
-        /// <summary>
-        /// ID tài khoản có role DeptManager (ID=5)
-        /// </summary>
         [Required]
         public int DeptManagerId { get; set; }
     }

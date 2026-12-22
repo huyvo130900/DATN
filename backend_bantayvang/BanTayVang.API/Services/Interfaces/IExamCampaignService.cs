@@ -14,7 +14,6 @@ namespace BanTayVang.API.Services.Interfaces
         Task<BaseResponseDto<List<ExamCampaignEligibilityDto>>> GetEligibilityAsync(int examCampaignId);
         Task<BaseResponseDto<AssignFromExcelResultDto>> AssignFromExcelAsync(int examCampaignId, Microsoft.AspNetCore.Http.IFormFile file);
 
-        // Sinh đề cho kỳ thi
         Task<BaseResponseDto<ExamCheckResultDto>> CheckExamsAvailabilityAsync(int examCampaignId, ExamGenerationConfigDto config);
         Task<BaseResponseDto> GenerateExamsForCampaignAsync(int examCampaignId, ExamGenerationConfigDto config, int createdBy);
     }

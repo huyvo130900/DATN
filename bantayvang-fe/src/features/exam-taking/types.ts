@@ -26,7 +26,7 @@ export interface ExamSubmissionDto {
   status: string | null
   submitTime: string | null
   totalScore: number | null
-  calculatedScore?: number | null  // computed: (correctAnswers/totalQuestions)*10
+  calculatedScore?: number | null
   correctAnswers: number | null
   totalQuestions: number | null
   totalWarnings: number | null
@@ -34,7 +34,7 @@ export interface ExamSubmissionDto {
   examPaperCode: string | null
   durationMinutes: number | null
   startTime: string | null
-  remainingTimeSeconds: number | null // seconds
+  remainingTimeSeconds: number | null
   isResultPublished?: boolean
   pass?: boolean | null
 }

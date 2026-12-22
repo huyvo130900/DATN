@@ -30,7 +30,6 @@ namespace BanTayVang.API.Services.Impl.Import
         private static readonly Regex ExplanationRegex =
             new(@"^(?:[Gg]iải\s+thích|[Ll]ời\s+giải|[Hh]ướng\s+dẫn)\s*:\s*(.*)",
                 RegexOptions.Compiled | RegexOptions.Singleline);
-        // Đáp án mẫu / gợi ý cho câu Tự luận (không bắt buộc)
         private static readonly Regex SuggestedAnswerRegex =
             new(@"^(?:[Đđ]áp\s+án\s+mẫu|Gợi\s+ý)\s*:\s*(.*)",
                 RegexOptions.Compiled | RegexOptions.Singleline);
@@ -254,7 +253,7 @@ namespace BanTayVang.API.Services.Impl.Import
                     currentDifficulty = null;
                     currentExplanation = null;
                     currentSuggestedAnswer = null;
-                    pendingImageEmbedId = item.ImageEmbedId; // If image is on the same line
+                    pendingImageEmbedId = item.ImageEmbedId;
                     state = ParseState.InQuestion;
                     continue;
                 }

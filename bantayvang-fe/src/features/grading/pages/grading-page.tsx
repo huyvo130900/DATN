@@ -41,7 +41,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
 
   const [togglingVisibility, setTogglingVisibility] = useState(false)
 
-  // Pending essay state
   const [activeTab, setActiveTab] = useState<'results' | 'pending-essay'>('results')
   const [pendingEssayFilter, setPendingEssayFilter] = useState<'ungraded' | 'graded'>('ungraded')
   const [pendingEssays, setPendingEssays] = useState<PendingEssayDto[]>([])
@@ -54,19 +53,18 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
       if (res.data.success && res.data.data) {
         setPendingEssays(res.data.data)
       }
-    } catch { /* silent */ } finally {
+    } catch { } finally {
       setPendingLoading(false)
     }
   }
 
-  // Load ExamCampaign list
   async function loadKyThiList() {
     try {
       const response = await examCampaignApi.getAll()
       if (response.data.success && response.data.data) {
         setKyThiList(response.data.data)
       }
-    } catch { /* silent */ }
+    } catch { }
   }
 
   useEffect(() => {
@@ -75,7 +73,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
     loadPendingEssay()
   }, [dispatch])
 
-  // Sync selectedExamCampaignId from preselectedExamId if provided
   useEffect(() => {
     if (preselectedExamId && exams.length > 0) {
       const exam = exams.find(e => e.id === preselectedExamId)
@@ -85,7 +82,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
     }
   }, [preselectedExamId, exams])
 
-  // Fetch results when selectedExamCampaignId changes
   useEffect(() => {
     if (selectedExamCampaignId) {
       loadKyThiResults(selectedExamCampaignId)
@@ -101,16 +97,14 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
       if (response.data.success && response.data.data) {
         setResults(response.data.data)
       }
-    } catch { /* silent */ } finally {
+    } catch { } finally {
       setIsLoading(false)
     }
   }
 
-  // Departments list from ExamCampaign (1 kỳ thi giờ có thể gán cho 1-n khoa)
   const khoaList = Array.from(new Set(kyThiList.flatMap(k => k.departmentNames.length > 0 ? k.departmentNames : (k.organizedBy ? [k.organizedBy] : [])))).sort()
   const hasUnassigned = kyThiList.some(k => k.departmentNames.length === 0 && !k.organizedBy)
 
-  // Filter ExamCampaign list by department
   const scopedKyThis = isDeptManager && myKhoa
     ? kyThiList.filter(k => k.departmentNames.includes(myKhoa) || k.organizedBy === myKhoa)
     : selectedKhoa === '__unassigned__'
@@ -119,13 +113,11 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
         ? kyThiList.filter(k => k.departmentNames.includes(selectedKhoa) || k.organizedBy === selectedKhoa)
         : kyThiList
 
-  // All exams associated with the selected ExamCampaign
   const examsInSelectedKyThi = useMemo(() => {
     if (!selectedExamCampaignId) return []
     return exams.filter(e => e.examCampaignId === selectedExamCampaignId)
   }, [selectedExamCampaignId, exams])
 
-  // Submissions grouped by examId
   const resultsByExam = useMemo(() => {
     const groups: Record<number, ExamResultDetailDto[]> = {}
     results.forEach(r => {
@@ -137,19 +129,16 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
     return groups
   }, [results])
 
-  // Determine if the entire Kỳ thi is published (all associated exams are published)
   const isAllPublished = useMemo(() => {
     if (examsInSelectedKyThi.length === 0) return false
     return examsInSelectedKyThi.every(e => e.isResultPublished)
   }, [examsInSelectedKyThi])
 
-  // Toggle publishing grades for the entire ExamCampaign
   async function handleToggleKyThiVisibility() {
     if (!selectedExamCampaignId || examsInSelectedKyThi.length === 0) return
     setTogglingVisibility(true)
     const nextState = !isAllPublished
     try {
-      // Toggle visibility for each exam paper belonging to this ExamCampaign
       await Promise.all(
         examsInSelectedKyThi.map(async (exam) => {
           if (exam.isResultPublished !== nextState) {
@@ -157,7 +146,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
           }
         })
       )
-      // Reload results and sync exams
       await Promise.all([
         loadKyThiResults(selectedExamCampaignId),
         dispatch(fetchActiveExams())
@@ -179,9 +167,8 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
       if (selectedExamCampaignId) {
         loadKyThiResults(selectedExamCampaignId)
       }
-    } catch { /* silent */ }
+    } catch { }
   }
-
 
   async function handleExportResults(examId: number, examPaperName: string) {
     try {
@@ -192,15 +179,13 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
       link.download = `KetQua_${examPaperName}_${new Date().toLocaleDateString('vi-VN').replace(/\//g, '-')}.xlsx`
       link.click()
       window.URL.revokeObjectURL(url)
-    } catch { /* silent */ }
+    } catch { }
   }
-
 
   return (
     <div className="space-y-6">
       <PageHeader title="Kết quả & Chấm điểm" className="mb-2" />
 
-      {/* Tabs */}
       <Tabs
         value={activeTab}
         onValueChange={(v) => {
@@ -222,7 +207,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
         </TabsList>
       </Tabs>
 
-      {/* Admin: Tab lọc theo khoa */}
       {!isDeptManager && khoaList.length > 0 && (
         <PillGroup className="mb-2">
           <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -243,7 +227,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
         </PillGroup>
       )}
 
-      {/* Selector + Actions */}
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <Select
           value={selectedExamCampaignId != null ? String(selectedExamCampaignId) : '__none__'}
@@ -268,7 +251,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
               <RefreshCw className="h-4 w-4 mr-1" />
               Làm mới
             </Button>
-            {/* Toggle công bố toàn bộ kỳ thi */}
             <Button
               variant="outline" size="sm"
               className={isAllPublished ? 'border-success/40 text-success bg-success/10 hover:bg-success/15' : ''}
@@ -282,7 +264,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
         )}
       </Card>
 
-      {/* Info: Trạng thái công bố & Tổng bài thi */}
       {selectedExamCampaignId && examsInSelectedKyThi.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className={`md:col-span-2 px-4 py-3 rounded-xl text-sm border flex items-center ${
@@ -303,7 +284,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
         </div>
       )}
 
-      {/* Content area */}
       {activeTab === 'pending-essay' ? (
         <div className="space-y-4">
           <Tabs
@@ -367,13 +347,11 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
             const resultsForExam = resultsByExam[exam.id] || []
             const hasSubmissions = resultsForExam.length > 0
 
-            // Check if all submissions of this exam are fully graded
             const allGradedCount = resultsForExam.filter(r => r.questionsGraded === r.totalQuestions && (r.totalQuestions ?? 0) > 0).length
             const isFullyGraded = hasSubmissions && allGradedCount === resultsForExam.length
 
             return (
               <Card key={exam.id} className="p-0 overflow-hidden transition-all duration-300 hover:shadow-md">
-                {/* ExamPaper Header */}
                 <div className="bg-muted/60 border-b border-border px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1">
                     <h3 className="text-lg font-bold text-foreground">
@@ -405,7 +383,6 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
                   </div>
                 </div>
 
-                {/* ExamPaper Content */}
                 <div className="p-5">
                   {!hasSubmissions ? (
                     <div className="text-center py-8 text-muted-foreground text-sm">
@@ -431,11 +408,9 @@ export function GradingPage({ preselectedExamId }: { preselectedExamId?: number 
         examSubmissionId={detailexamSubmissionId}
         onClose={() => {
           setDetailexamSubmissionId(null)
-          // Reload kết quả sau khi chấm xong để cập nhật điểm mới
           if (selectedExamCampaignId) {
             loadKyThiResults(selectedExamCampaignId)
           }
-          // Cũng refresh lại danh sách tự luận chờ chấm
           loadPendingEssay()
         }}
         isAdmin={true}

@@ -2,28 +2,22 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BanTayVang.API.DTOs.Notification
 {
-    /// <summary>
-    /// Notification DTO
-    /// </summary>
     public class NotificationDto
     {
         public int Id { get; set; }
         public int? UserId { get; set; }
         public string Title { get; set; } = string.Empty;
         public string Message { get; set; } = string.Empty;
-        public string Type { get; set; } = "Info"; // Info, Warning, Success, Error
+        public string Type { get; set; } = "Info";
         public bool IsRead { get; set; }
         public DateTime CreatedAt { get; set; }
         public string? RelatedUrl { get; set; }
     }
 
-    /// <summary>
-    /// Create notification DTO
-    /// </summary>
     public class CreateNotificationDto
     {
-        public int? UserId { get; set; } // null = broadcast/dept
-        public string? Department { get; set; } // specific department name
+        public int? UserId { get; set; }
+        public string? Department { get; set; }
 
         [Required]
         [StringLength(255)]
@@ -37,9 +31,6 @@ namespace BanTayVang.API.DTOs.Notification
         public string? RelatedUrl { get; set; }
     }
 
-    /// <summary>
-    /// Exam schedule DTO
-    /// </summary>
     public class ExamScheduleDto
     {
         public int ExamId { get; set; }

@@ -8,7 +8,6 @@ const apiClient = axios.create({
   timeout: 30000,
 })
 
-// Request interceptor: attach access token
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken')
@@ -20,7 +19,6 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Response interceptor: handle 401 + refresh token
 let isRefreshing = false
 let failedQueue: Array<{
   resolve: (value: any) => void
@@ -38,19 +36,8 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = []
 }
 
-// BUG FIX: `isRefreshing` above only prevents concurrent refresh calls WITHIN a single browser
-// tab - each tab runs its own copy of this module. Two tabs logged into the same account share
-// the same access/refresh token pair via localStorage, so both tokens expire at the exact same
-// moment. If both tabs happen to make a request right around that expiry (very plausible over a
-// real work session with background polling), both independently see a 401 and both call
-// /api/Auth/refresh with the SAME refresh token at nearly the same time. The backend's reuse-
-// detection (correct and intentional - it exists to catch a stolen refresh token being replayed)
-// cannot tell this apart from an actual attacker: it sees the token used twice and revokes every
-// refresh token for that user, including the brand new one the first tab just received - forcing
-// BOTH tabs to log out, even though nothing malicious happened. Coordinate across tabs via
-// localStorage so only one tab ever calls the refresh endpoint for a given token.
 const REFRESH_LOCK_KEY = 'token_refresh_lock'
-const REFRESH_LOCK_TTL_MS = 10000 // safety timeout in case the refreshing tab crashed/closed mid-refresh
+const REFRESH_LOCK_TTL_MS = 10000
 
 function acquireCrossTabRefreshLock(): boolean {
   const existing = localStorage.getItem(REFRESH_LOCK_KEY)
@@ -65,8 +52,6 @@ function releaseCrossTabRefreshLock() {
   localStorage.removeItem(REFRESH_LOCK_KEY)
 }
 
-// Poll localStorage for the access token another tab is refreshing to actually change (or for
-// that tab's lock to clear without a new token, meaning its refresh failed).
 async function waitForOtherTabRefresh(tokenAtFailureTime: string | null): Promise<string | null> {
   const start = Date.now()
   while (Date.now() - start < REFRESH_LOCK_TTL_MS) {
@@ -102,8 +87,6 @@ apiClient.interceptors.response.use(
       const tokenAtFailureTime = localStorage.getItem('accessToken')
 
       if (!acquireCrossTabRefreshLock()) {
-        // Another browser tab is already refreshing (possibly for this exact same token) -
-        // wait for it instead of racing it with our own refresh call.
         const newToken = await waitForOtherTabRefresh(tokenAtFailureTime)
         if (newToken) {
           originalRequest.headers.Authorization = `Bearer ${newToken}`
@@ -113,9 +96,6 @@ apiClient.interceptors.response.use(
         return Promise.reject(error)
       }
 
-      // We hold the lock now - but another tab may have already refreshed and released the
-      // lock in the brief moment between our 401 and acquiring it. Check before calling the
-      // endpoint ourselves.
       const currentToken = localStorage.getItem('accessToken')
       if (currentToken && currentToken !== tokenAtFailureTime) {
         releaseCrossTabRefreshLock()

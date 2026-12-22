@@ -54,21 +54,18 @@ export function QuestionTable({
     )
   }
 
-  // Helper to normalize question content for comparison (ignoring HTML, spacing, case)
   const normalizeText = (text: string | null | undefined): string => {
     if (!text) return ''
     const cleanHtml = text.replace(/<[^>]*>/g, '')
     return cleanHtml.replace(/\s+/g, ' ').trim().toLowerCase()
   }
 
-  // Define unique group keys by combining department and normalized content
   const getGroupKey = (q: QuestionDto): string => {
     const dept = (q.department || '').trim().toLowerCase()
     const norm = normalizeText(q.content)
     return `${dept}|||${norm}`
   }
 
-  // 1. Group questions by department and content
   const groups: { [key: string]: QuestionDto[] } = {}
   questions.forEach((q) => {
     const key = getGroupKey(q)
@@ -78,7 +75,6 @@ export function QuestionTable({
     groups[key].push(q)
   })
 
-  // 2. Separate duplicate questions and single questions
   const duplicateGroups: { [key: string]: QuestionDto[] } = {}
   const nonDuplicateQuestions: QuestionDto[] = []
 
@@ -90,17 +86,12 @@ export function QuestionTable({
     }
   })
 
-  // 3. Sort duplicate groups alphabetically by content (A-Z)
   const duplicateKeysSorted = Object.keys(duplicateGroups).sort((a, b) => {
     const textA = a.split('|||')[1] || ''
     const textB = b.split('|||')[1] || ''
     return textA.localeCompare(textB, 'vi', { sensitivity: 'base' })
   })
 
-  // 4. Assign beautiful pastel colors to groups
-  // BUG FIX: these pastel washes were light-mode-only (bg-*-50) - in dark mode they rendered as
-  // near-white panels with the (correctly dark-mode-aware) text-foreground showing near-white
-  // text on top, i.e. invisible. Added a dark: tint so the duplicate-row highlight still shows.
   const PASTEL_COLORS = [
     { bg: 'bg-blue-50/70 dark:bg-blue-950/40', border: 'border-l-blue-400' },
     { bg: 'bg-emerald-50/70 dark:bg-emerald-950/40', border: 'border-l-emerald-400' },
@@ -119,7 +110,6 @@ export function QuestionTable({
     colorMap[key] = PASTEL_COLORS[idx % PASTEL_COLORS.length]
   })
 
-  // 5. Place duplicate questions at the top of the table
   const sortedDuplicates: QuestionDto[] = []
   duplicateKeysSorted.forEach((key) => {
     sortedDuplicates.push(...duplicateGroups[key])
@@ -240,7 +230,6 @@ export function QuestionTable({
         </Table>
       </TableContainer>
 
-      {/* Smart Pagination */}
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between mt-4">
           <p className="text-sm text-muted-foreground">

@@ -53,7 +53,6 @@ export function useMonitorSignalR(examCampaignId: number) {
     })
 
     connection.on('ExamStarted', () => {
-      // Re-fetch to get new student in the list
       fetchActiveSessions()
     })
 

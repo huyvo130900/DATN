@@ -3,9 +3,6 @@ using BanTayVang.API.DTOs.User;
 
 namespace BanTayVang.API.Services.Interfaces
 {
-    /// <summary>
-    /// Service for managing users (admin operations)
-    /// </summary>
     public interface IUserManagementService
     {
         Task<BaseResponseDto<List<UserDto>>> GetAllUsersAsync(UserFilterDto filter);

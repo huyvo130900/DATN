@@ -65,7 +65,6 @@ const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<
 )
 TableCell.displayName = 'TableCell'
 
-/** Hàng "trống"/"đang tải" chiếm toàn bộ số cột - dùng thay cho text thuần rải rác mỗi trang. */
 function TableEmpty({ colSpan, children }: { colSpan: number; children: React.ReactNode }) {
   return (
     <tr>

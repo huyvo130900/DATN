@@ -3,11 +3,6 @@ using System.Security.Claims;
 
 namespace BanTayVang.API.Middleware
 {
-    /// <summary>
-    /// JWT Authentication Middleware
-    /// OWASP A01: Broken Access Control prevention
-    /// OWASP A07: Identification and Authentication Failures prevention
-    /// </summary>
     public class JwtAuthenticationMiddleware
     {
         private readonly RequestDelegate _next;
@@ -23,23 +18,19 @@ namespace BanTayVang.API.Middleware
         {
             try
             {
-                // Skip authentication for certain paths
                 if (ShouldSkipAuthentication(context.Request.Path))
                 {
                     await _next(context);
                     return;
                 }
 
-                // Extract token from Authorization header
                 var token = ExtractTokenFromHeader(context.Request);
                 if (string.IsNullOrEmpty(token))
                 {
-                    // No token provided - let the controller handle authorization
                     await _next(context);
                     return;
                 }
 
-                // Validate token
                 var principal = jwtService.ValidateToken(token);
                 if (principal == null)
                 {
@@ -56,19 +47,15 @@ namespace BanTayVang.API.Middleware
                     return;
                 }
 
-                // Set user context
                 context.User = principal;
 
-                // Extract user information for logging
                 var userId = GetUserIdFromPrincipal(principal);
                 var username = GetUsernameFromPrincipal(principal);
 
-                // Add user information to context items for easy access
                 context.Items["UserId"] = userId;
                 context.Items["Username"] = username;
                 context.Items["UserPrincipal"] = principal;
 
-                // Log successful authentication (only for sensitive operations)
                 if (IsSensitiveOperation(context.Request))
                 {
                     _logger.LogInformation("SECURITY: User {UserId} authenticated for {Method} {Path}", 
@@ -80,16 +67,12 @@ namespace BanTayVang.API.Middleware
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in JWT authentication middleware");
-                // Continue to next middleware even if there's an error
                 await _next(context);
             }
         }
 
         #region Private Helper Methods
 
-        /// <summary>
-        /// Check if authentication should be skipped for this path
-        /// </summary>
         private static bool ShouldSkipAuthentication(PathString path)
         {
             var skipPaths = new[]
@@ -111,9 +94,6 @@ namespace BanTayVang.API.Middleware
             return skipPaths.Any(skipPath => path.StartsWithSegments(skipPath, StringComparison.OrdinalIgnoreCase));
         }
 
-        /// <summary>
-        /// Extract JWT token from Authorization header or Query string (SignalR support)
-        /// </summary>
         private static string? ExtractTokenFromHeader(HttpRequest request)
         {
             var authHeader = request.Headers.Authorization.FirstOrDefault();
@@ -122,7 +102,6 @@ namespace BanTayVang.API.Middleware
                 return authHeader["Bearer ".Length..].Trim();
             }
 
-            // Also check query string (used by SignalR WebSockets)
             if (request.Query.TryGetValue("access_token", out var tokenValue))
             {
                 return tokenValue.ToString();
@@ -131,9 +110,6 @@ namespace BanTayVang.API.Middleware
             return null;
         }
 
-        /// <summary>
-        /// Get client IP address from request
-        /// </summary>
         private static string GetClientIpAddress(HttpContext context)
         {
             var forwardedFor = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
@@ -151,9 +127,6 @@ namespace BanTayVang.API.Middleware
             return context.Connection.RemoteIpAddress?.ToString() ?? "Unknown";
         }
 
-        /// <summary>
-        /// Extract user ID from claims principal
-        /// </summary>
         private static int? GetUserIdFromPrincipal(ClaimsPrincipal principal)
         {
             var userIdClaim = principal.FindFirst("user_id")?.Value ?? 
@@ -162,18 +135,12 @@ namespace BanTayVang.API.Middleware
             return int.TryParse(userIdClaim, out var userId) ? userId : null;
         }
 
-        /// <summary>
-        /// Extract username from claims principal
-        /// </summary>
         private static string? GetUsernameFromPrincipal(ClaimsPrincipal principal)
         {
             return principal.FindFirst("username")?.Value ?? 
                    principal.FindFirst(ClaimTypes.Name)?.Value;
         }
 
-        /// <summary>
-        /// Check if the current operation is sensitive and should be logged
-        /// </summary>
         private static bool IsSensitiveOperation(HttpRequest request)
         {
             var sensitivePaths = new[]

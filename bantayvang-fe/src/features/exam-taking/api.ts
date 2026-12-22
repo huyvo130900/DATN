@@ -35,7 +35,6 @@ export const examTakingApi = {
   getWarningCount: (examSubmissionId: number) =>
     apiClient.get<ApiResponse<number>>(`/exam/${examSubmissionId}/warnings`),
 
-  // THÊM MỚI: lấy danh sách bài thi đã hoàn thành của user hiện tại
   getMyResults: () =>
     apiClient.get<ApiResponse<ExamSubmissionDto[]>>('/exam/my-results'),
 }

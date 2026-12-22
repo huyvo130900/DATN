@@ -28,7 +28,6 @@ import { formatDate } from '@/lib/utils'
 import { PageHeader } from '@/components/ui/page-header'
 import { StatCard } from '@/components/ui/stat-card'
 
-// --- Admin Dashboard ---
 function AdminDashboard() {
   const [dashboard, setDashboard] = useState<DashboardDto | null>(null)
   const [topPerformers, setTopPerformers] = useState<TopPerformerDto[]>([])
@@ -44,7 +43,6 @@ function AdminDashboard() {
         if (dashRes.data.success && dashRes.data.data) setDashboard(dashRes.data.data)
         if (topRes.data.success && topRes.data.data) setTopPerformers(topRes.data.data)
       } catch {
-        // silent
       } finally {
         setIsLoading(false)
       }
@@ -159,7 +157,6 @@ function AdminDashboard() {
   )
 }
 
-// --- Student Dashboard ---
 function StudentDashboard() {
   const navigate = useNavigate()
   const [examCampaigns, setExamCampaigns] = useState<ExamCampaignDto[]>([])
@@ -186,7 +183,6 @@ function StudentDashboard() {
         setMyResults(map)
       }
     } catch {
-      // silent
     } finally {
       setIsLoading(false)
     }
@@ -233,9 +229,6 @@ function StudentDashboard() {
   }
 
   const filteredExamCampaigns = examCampaigns.filter((examCampaign) => {
-    // Kỳ thi luyện tập tồn tại vĩnh viễn, không có thời hạn thật và không tính đạt/không đạt -
-    // không thuộc về các mục "đã xong"/"bỏ lỡ" của trang này (đã có mục Luyện tập riêng ở
-    // /exam-waiting, trang mặc định sau đăng nhập).
     if (examCampaign.isPracticeMode) return false
 
     if (searchQuery.trim()) {
@@ -262,7 +255,6 @@ function StudentDashboard() {
     return true
   })
 
-  // Kỳ thi có thể thi: loại bỏ bài đã hết giờ. Cho phép hiển thị cả bài đã thi nếu còn hạn để thi lại.
   const available = filteredExamCampaigns.filter((examCampaign) => {
     const hasExams = examCampaign.examPaperCode || (examCampaign.totalExamPapers && examCampaign.totalExamPapers > 0) || (examCampaign.examPaperCodes && examCampaign.examPaperCodes.length > 0)
     if (!hasExams) return false
@@ -283,21 +275,18 @@ function StudentDashboard() {
     return start != null && start > now
   })
 
-  // Bài đã thi xong (có điểm từ server)
   const doneWithResults = filteredExamCampaigns.filter(
     (examCampaign) => hasTakenExamCampaign(examCampaign)
   )
 
-  // Kỳ thi đã hết giờ mà chưa thi → coi như Không đạt, điểm 0
   const missedExams = filteredExamCampaigns.filter((examCampaign) => {
     const hasExams = examCampaign.examPaperCode || (examCampaign.totalExamPapers && examCampaign.totalExamPapers > 0) || (examCampaign.examPaperCodes && examCampaign.examPaperCodes.length > 0)
     if (!hasExams) return false
-    if (hasTakenExamCampaign(examCampaign)) return false // đã thi rồi
+    if (hasTakenExamCampaign(examCampaign)) return false
     const end = examCampaign.endTime ? new Date(examCampaign.endTime) : null
     return end != null && end < now
   })
 
-  // Tổng "đã xong" = đã thi + bỏ lỡ
   const totalDone = doneWithResults.length + missedExams.length
 
   return (
@@ -309,7 +298,6 @@ function StudentDashboard() {
         <p className="text-muted-foreground text-sm">Good luck with your exams today.</p>
       </div>
 
-      {/* Search and Filters */}
       <div className="bg-card rounded-xl border border-border p-4 shadow-sm flex flex-col md:flex-row md:items-end gap-4">
         <div className="flex-1 space-y-1.5">
           <label htmlFor="searchQuery" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -366,14 +354,12 @@ function StudentDashboard() {
         )}
       </div>
 
-      {/* Quick stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard icon={Clock} label="Upcoming" value={upcoming.length} bgColor="bg-info/10" color="text-info" />
         <StatCard icon={Play} label="Available" value={available.length} bgColor="bg-success/10" color="text-success" />
         <StatCard icon={CheckCircle} label="Completed" value={totalDone} bgColor="bg-purple-50 dark:bg-purple-950/40" color="text-purple-600 dark:text-purple-400" />
       </div>
 
-      {/* Đề thi đang mở — chưa làm */}
       {available.length > 0 && (
         <div className="bg-card rounded-lg border border-success/30 shadow-sm">
           <div className="p-4 border-b border-success/20 bg-success/10 rounded-t-lg">
@@ -416,7 +402,6 @@ function StudentDashboard() {
         </div>
       )}
 
-      {/* Bài đã thi + bị lỡ — đều hiện kết quả/điểm 0 */}
       {totalDone > 0 && (
         <div className="bg-card rounded-lg border border-border shadow-sm">
           <div className="p-4 border-b border-border">
@@ -425,7 +410,6 @@ function StudentDashboard() {
             </h3>
           </div>
           <div className="divide-y">
-            {/* Bài đã nộp — có điểm thật */}
             {doneWithResults.map((examCampaign) => {
               const r = getExamCampaignResult(examCampaign)
               const score = r?.totalScore ?? 0
@@ -500,7 +484,6 @@ function StudentDashboard() {
                 </div>
               )
             })}
-            {/* Bài bị lỡ (hết giờ không vào thi) — điểm 0 */}
             {missedExams.map((examCampaign) => (
               <div key={examCampaign.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-4">
                 <div>
@@ -517,7 +500,6 @@ function StudentDashboard() {
         </div>
       )}
 
-      {/* Sắp diễn ra */}
       {upcoming.length > 0 && (
         <div className="bg-card rounded-lg border border-border shadow-sm">
           <div className="p-4 border-b border-border">
@@ -542,7 +524,6 @@ function StudentDashboard() {
         </div>
       )}
 
-      {/* No search results fallback */}
       {!isLoading && examCampaigns.length > 0 && filteredExamCampaigns.length === 0 && (
         <div className="bg-card rounded-lg border border-border shadow-sm text-center py-12 text-muted-foreground">
           <Search className="h-12 w-12 mx-auto mb-3 opacity-30 text-muted-foreground" />
@@ -567,14 +548,9 @@ function StudentDashboard() {
   )
 }
 
-// --- Main DashboardPage ---
 export function DashboardPage() {
   const { user } = useAppSelector((state) => state.auth)
   const role = user?.role || user?.roleName
-  // BUG FIX: only matched ROLES.STUDENT, so a ThiSinhNgoai (external candidate) account landing
-  // here via the "Trang chủ" link in their own StudentLayout rendered <AdminDashboard/> instead -
-  // which calls AdminOnly statistics endpoints. Backend policy already blocks the actual data
-  // (confirmed: this was never an actual leak), but the page itself misidentified this role.
   const isStudent = role === ROLES.STUDENT || role === ROLES.THI_SINH_NGOAI
 
   return (

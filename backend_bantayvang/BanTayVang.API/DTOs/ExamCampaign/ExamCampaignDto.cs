@@ -38,18 +38,11 @@ namespace BanTayVang.API.DTOs.ExamCampaign
 
         public string? Description { get; set; }
 
-        // Danh sách khoa được phép thấy/thi kỳ thi này (1-n). Rỗng/null = không giới hạn khoa
-        // (giữ hành vi cũ "Tất cả khoa" khi kỳ thi không gán khoa nào). Chỉ có tác dụng khi
-        // AccessMode = "Department".
         public List<int>? DepartmentIds { get; set; }
 
-        // "Department" (mặc định) hoặc "AssignedList" - 2 cơ chế độc lập, không kết hợp. Khi
-        // "AssignedList", eligibility do ExamAssignment quyết định (xem
-        // POST /api/ExamCampaign/{id}/assign-from-excel), DepartmentIds bị bỏ qua.
         [RegularExpression("^(Department|AssignedList)$", ErrorMessage = "AccessMode không hợp lệ")]
         public string AccessMode { get; set; } = "Department";
 
-        // Kỳ thi luyện tập tồn tại vĩnh viễn, không có thời hạn thật - xem ExamCampaign.IsPracticeMode.
         public bool IsPracticeMode { get; set; } = false;
 
         [Required(ErrorMessage = "Thời gian bắt đầu là bắt buộc")]
@@ -75,11 +68,6 @@ namespace BanTayVang.API.DTOs.ExamCampaign
         public string Status { get; set; } = "DangChuanBi";
     }
 
-    /// <summary>
-    /// 1 dòng trong báo cáo "ai đủ điều kiện thi / ai đã thi" của 1 kỳ thi (GET
-    /// /api/ExamCampaign/{id}/eligibility) - gộp roster theo khoa của kỳ thi với kết quả thi
-    /// (nếu có) của từng người.
-    /// </summary>
     public class ExamCampaignEligibilityDto
     {
         public int UserId { get; set; }
@@ -92,11 +80,6 @@ namespace BanTayVang.API.DTOs.ExamCampaign
         public DateTime? SubmitTime { get; set; }
     }
 
-    /// <summary>
-    /// Kết quả của POST /api/ExamCampaign/{id}/assign-from-excel - vì file do người dùng tự soạn
-    /// (thường copy/paste từ danh sách nội bộ) nên luôn có khả năng gõ sai/thiếu mã, cần báo cáo
-    /// rõ dòng nào không khớp được với tài khoản nào để người upload tự sửa lại.
-    /// </summary>
     public class AssignFromExcelResultDto
     {
         public int TotalRows { get; set; }

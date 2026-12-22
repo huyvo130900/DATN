@@ -132,7 +132,6 @@ namespace BanTayVang.API.Services.Impl
                     return new BaseResponseDto<UserDto> { Success = false, Message = "Vai trò Quản lý khoa bắt buộc phải chọn Khoa/Phòng quản lý." };
                 }
 
-                // Validate department manager assignment
                 if (createDto.RoleId == 5 && createDto.DeptManagerDeptId.HasValue)
                 {
                     var khoa = await _context.Departments.FindAsync(createDto.DeptManagerDeptId.Value);
@@ -158,7 +157,6 @@ namespace BanTayVang.API.Services.Impl
                     PhoneNumber = createDto.PhoneNumber
                 };
 
-                // Add to role mapping table to maintain database integrity
                 user.UserRoles.Add(new UserRole
                 {
                     RoleId = createDto.RoleId
@@ -166,16 +164,13 @@ namespace BanTayVang.API.Services.Impl
 
                 var saved = await _userRepository.AddAsync(user);
 
-                // Auto-assign DeptManager to Department and sync Department string from Khoa name
                 if (createDto.RoleId == 5 && createDto.DeptManagerDeptId.HasValue)
                 {
                     var khoa = await _context.Departments.FindAsync(createDto.DeptManagerDeptId.Value);
                     if (khoa != null)
                     {
-                        // Update DeptManagerId on the department
                         khoa.DeptManagerId = saved.Id;
                         khoa.UpdatedAt = DateTime.UtcNow.AddHours(7);
-                        // Sync Department string on user for JWT claim
                         saved.Department = khoa.DepartmentName;
                         await _context.SaveChangesAsync();
                     }
@@ -215,7 +210,6 @@ namespace BanTayVang.API.Services.Impl
                     return new BaseResponseDto<UserDto> { Success = false, Message = "Vai trò Quản lý khoa bắt buộc phải chọn Khoa/Phòng quản lý." };
                 }
 
-                // Validate new department manager assignment before proceeding
                 if (updateDto.RoleId == 5 && updateDto.DeptManagerDeptId.HasValue)
                 {
                     var khoa = await _context.Departments.FindAsync(updateDto.DeptManagerDeptId.Value);
@@ -225,7 +219,6 @@ namespace BanTayVang.API.Services.Impl
                     }
                 }
 
-                // Clear old department manager mapping if they were previously managing a department
                 if (user.RoleId == 5 && user.DeptManagerDeptId.HasValue)
                 {
                     var oldKhoa = await _context.Departments.FindAsync(user.DeptManagerDeptId.Value);
@@ -236,7 +229,6 @@ namespace BanTayVang.API.Services.Impl
                     }
                 }
 
-                // Update role mapping if role changed
                 if (user.RoleId != updateDto.RoleId)
                 {
                     var oldRoleMappings = _context.UserRoles.Where(tv => tv.UserId == user.Id);
@@ -258,7 +250,6 @@ namespace BanTayVang.API.Services.Impl
                 user.Email = updateDto.Email;
                 user.PhoneNumber = updateDto.PhoneNumber;
 
-                // Handle new department manager assignment
                 if (updateDto.RoleId == 5 && updateDto.DeptManagerDeptId.HasValue)
                 {
                     user.DeptManagerDeptId = updateDto.DeptManagerDeptId.Value;
@@ -267,7 +258,6 @@ namespace BanTayVang.API.Services.Impl
                     {
                         khoa.DeptManagerId = user.Id;
                         khoa.UpdatedAt = DateTime.UtcNow.AddHours(7);
-                        // Sync string description for JWT claim
                         user.Department = khoa.DepartmentName;
                     }
                 }
@@ -303,7 +293,6 @@ namespace BanTayVang.API.Services.Impl
                 user.Status = false;
                 user.UpdatedAt = DateTime.UtcNow.AddHours(7);
 
-                // Clear department manager mapping if they are being deactivated/deleted
                 if (user.RoleId == 5 && user.DeptManagerDeptId.HasValue)
                 {
                     var khoa = await _context.Departments.FindAsync(user.DeptManagerDeptId.Value);
@@ -376,14 +365,12 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // 1. Xác nhận user tồn tại trước khi làm bất cứ điều gì
                 var target = await _userRepository.GetByIdAsync(id);
                 if (target == null)
                 {
                     return new BaseResponseDto { Success = false, Message = "Không tìm thấy người dùng" };
                 }
 
-                // 2. Không cho xóa Admin cuối cùng của hệ thống (tránh khóa quyền truy cập vĩnh viễn)
                 if (target.RoleId == 1)
                 {
                     var admins = await _userRepository.GetByRoleAsync(1);
@@ -394,7 +381,6 @@ namespace BanTayVang.API.Services.Impl
                     }
                 }
 
-                // 3. Nếu là DeptManager, giải phóng liên kết khôa/phòng trước khi xóa mềm
                 if (target.RoleId == 5 && target.DeptManagerDeptId.HasValue)
                 {
                     var khoa = await _context.Departments.FindAsync(target.DeptManagerDeptId.Value);
@@ -406,11 +392,9 @@ namespace BanTayVang.API.Services.Impl
                     target.DeptManagerDeptId = null;
                 }
 
-                // 4. Thực hiện Soft Delete
                 target.IsDeleted = true;
                 target.Status = false;
 
-                // Xóa token đăng nhập qua DbContext (chưa SaveChanges)
                 var tokens = _context.RefreshTokens.Where(t => t.UserId == id);
                 _context.RefreshTokens.RemoveRange(tokens);
                 var sessions = _context.UserSessions.Where(s => s.UserId == id);
@@ -418,7 +402,6 @@ namespace BanTayVang.API.Services.Impl
                 var loginSessions = _context.LoginSessions.Where(s => s.UserId == id);
                 _context.LoginSessions.RemoveRange(loginSessions);
 
-                // Update trực tiếp qua DbContext để chỉ cần 1 lần SaveChanges
                 _context.Users.Update(target);
                 await _context.SaveChangesAsync();
 
@@ -473,11 +456,6 @@ namespace BanTayVang.API.Services.Impl
                     }
                 }
 
-                // 3. Sử dụng raw SQL để xóa tận gốc các dữ liệu liên kết trước (Cascade Delete bằng tay)
-                // Các bảng như AuditLogs có thể cấu hình SET_NULL nhưng xóa sạch cho an toàn.
-                // SET XACT_ABORT ON + TRY/CATCH/ROLLBACK đảm bảo toàn bộ script là 1 khối atomic:
-                // nếu bất kỳ câu lệnh nào lỗi (vd: vướng 1 FK chưa lường tới), mọi thay đổi trước đó
-                // sẽ được rollback thay vì bị COMMIT dở dang gây "mồ côi" dữ liệu.
                 string sql = @"
                     SET XACT_ABORT ON;
                     BEGIN TRY
@@ -548,7 +526,6 @@ namespace BanTayVang.API.Services.Impl
                 int skippedOtherDept = 0;
                 foreach (var user in targetUsers)
                 {
-                    // Skip admin
                     if (user.RoleId == 1) continue;
 
                     if (!string.IsNullOrEmpty(restrictToDepartment) && user.Department != restrictToDepartment)
@@ -558,7 +535,7 @@ namespace BanTayVang.API.Services.Impl
                     }
 
                     user.IsDeleted = true;
-                    user.Status = false; // Cũng vô hiệu hóa luôn
+                    user.Status = false;
                     count++;
                 }
 
@@ -592,7 +569,6 @@ namespace BanTayVang.API.Services.Impl
 
                 foreach (var id in ids)
                 {
-                    // Reuse HardDeleteUserAsync which has its own transaction and admin validation
                     var res = await HardDeleteUserAsync(id);
                     if (res.Success)
                     {
@@ -650,9 +626,9 @@ namespace BanTayVang.API.Services.Impl
         private static string GetRoleName(int? roleId) => roleId switch
         {
             1 => "Admin",
-            2 => "Teacher",   // Obsolete
+            2 => "Teacher",
             3 => "Student",
-            4 => "Supervisor", // Obsolete
+            4 => "Supervisor",
             5 => "DeptManager",
             6 => "ThiSinhNgoai",
             _ => "Unknown"
@@ -711,7 +687,6 @@ namespace BanTayVang.API.Services.Impl
                 }
                 ws.Row(1).Height = 30;
 
-                // Add sample data
                 var samples = new[]
                 {
                     ("1", "NV001", "Nguyễn Văn A", "nguyenvana@example.com", "0912345678", "Khoa Nội"),
@@ -977,7 +952,6 @@ namespace BanTayVang.API.Services.Impl
                     var phoneNumber = r.PhoneNumber;
                     var email = r.Email;
 
-                    // If all columns are empty, skip row
                     if (string.IsNullOrWhiteSpace(employeeCode) &&
                         string.IsNullOrWhiteSpace(password) &&
                         string.IsNullOrWhiteSpace(fullName) &&
@@ -990,13 +964,11 @@ namespace BanTayVang.API.Services.Impl
                         continue;
                     }
 
-                    // Default password to "123456" if not provided
                     if (string.IsNullOrWhiteSpace(password))
                     {
                         password = "123456";
                     }
 
-                    // Validations
                     var rowErrors = new List<string>();
 
                     if (string.IsNullOrWhiteSpace(employeeCode))
@@ -1030,7 +1002,6 @@ namespace BanTayVang.API.Services.Impl
                         continue;
                     }
 
-                    // Check if employeeCode / Username already exists
                     var existingUserByUsername = await _context.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username == employeeCode);
                     var existingUserByEmpCode = await _context.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.EmployeeCode == employeeCode);
                     if (existingUserByUsername != null || existingUserByEmpCode != null)
@@ -1040,32 +1011,29 @@ namespace BanTayVang.API.Services.Impl
                         continue;
                     }
 
-                    // Determine role ID
-                    int roleId = 3; // Default is Student (Thí sinh)
+                    int roleId = 3;
                     if (!string.IsNullOrWhiteSpace(roleStr))
                     {
                         var normalizedRole = RemoveSign4Vietnamese(roleStr).ToLowerInvariant();
                         if (normalizedRole == "1" || normalizedRole.Contains("quan tri") || normalizedRole.Contains("admin"))
                         {
-                            roleId = 1; // Admin
+                            roleId = 1;
                         }
                         else if (normalizedRole == "2" || normalizedRole.Contains("quan ly") || normalizedRole.Contains("dept") || normalizedRole.Contains("manager"))
                         {
-                            roleId = 5; // DeptManager
+                            roleId = 5;
                         }
                         else if (normalizedRole == "3" || normalizedRole.Contains("thi sinh") || normalizedRole.Contains("student") || normalizedRole.Contains("hoc vien") || normalizedRole.Contains("sinh vien"))
                         {
                             if (normalizedRole.Contains("ngoai")) roleId = 6;
-                            else roleId = 3; // Student
+                            else roleId = 3;
                         }
                         else
                         {
-                            // Unrecognized role defaults to Student (Thí sinh) as requested
                             roleId = 3;
                         }
                     }
 
-                    // Set jobTitle to null/empty if left empty
                     string? finalChucDanh = string.IsNullOrWhiteSpace(jobTitle) ? null : jobTitle;
                     string? finalKhoaPhong = string.IsNullOrWhiteSpace(department) ? null : department;
 
@@ -1076,7 +1044,6 @@ namespace BanTayVang.API.Services.Impl
                         continue;
                     }
 
-                    // Auto-assign DeptManager to Department
                     int? deptManagerDeptId = null;
                     if (roleId == 5 && !string.IsNullOrEmpty(finalKhoaPhong))
                     {
@@ -1103,7 +1070,6 @@ namespace BanTayVang.API.Services.Impl
                         Email = string.IsNullOrWhiteSpace(email) ? null : email
                     };
 
-                    // Add to role mapping table to maintain database integrity
                     user.UserRoles.Add(new UserRole
                     {
                         RoleId = roleId
@@ -1153,21 +1119,18 @@ namespace BanTayVang.API.Services.Impl
         {
             if (string.IsNullOrWhiteSpace(utf8String)) return string.Empty;
 
-            // Normalize to FormD (decomposed) so that diacritics are separated
             string formD = utf8String.Normalize(System.Text.NormalizationForm.FormD);
             var sb = new System.Text.StringBuilder();
 
             foreach (char ch in formD)
             {
                 var uc = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch);
-                // Keep only non-diacritic characters
                 if (uc != System.Globalization.UnicodeCategory.NonSpacingMark)
                 {
                     sb.Append(ch);
                 }
             }
 
-            // Replace 'đ' and 'Đ' manually as they are not standard Unicode diacritics
             string result = sb.ToString().Normalize(System.Text.NormalizationForm.FormC);
             result = result.Replace('đ', 'd').Replace('Đ', 'D');
             return result.Trim();

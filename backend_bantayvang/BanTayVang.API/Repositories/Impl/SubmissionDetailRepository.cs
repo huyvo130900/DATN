@@ -36,7 +36,6 @@ namespace BanTayVang.API.Repositories.Impl
                 
                 if (existing != null)
                 {
-                    // Update existing answer
                     existing.SelectedOptionId = detail.SelectedOptionId;
                     existing.EssayAnswer = detail.EssayAnswer;
                     existing.EssayImageUrl = detail.EssayImageUrl;
@@ -48,7 +47,6 @@ namespace BanTayVang.API.Repositories.Impl
                 }
                 else
                 {
-                    // Add new answer
                     await AddAsync(detail);
                 }
                 
@@ -65,8 +63,6 @@ namespace BanTayVang.API.Repositories.Impl
             var ids = questionIds as IList<int> ?? questionIds.ToList();
             if (ids.Count == 0) return;
 
-            // ExecuteDeleteAsync: 1 câu lệnh DELETE duy nhất, không nạp entity lên bộ nhớ.
-            // Chạy ngay lập tức nhưng vẫn nằm trong transaction đang mở của nơi gọi.
             await _dbSet
                 .Where(c => c.ExamSubmissionId == examSubmissionId
                     && c.QuestionId != null

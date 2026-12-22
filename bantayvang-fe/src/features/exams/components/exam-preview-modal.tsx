@@ -76,7 +76,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
       line-height: 1.5;
     }
 
-    /* Print Header */
     .print-header {
       display: flex;
       justify-content: space-between;
@@ -133,7 +132,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
 
     hr { border: none; border-top: 1px solid #bbb; margin: 20px 0 14px; }
 
-    /* Candidate info – no border, no background */
     .candidate-info {
       display: flex;
       flex-wrap: wrap;
@@ -164,7 +162,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
       white-space: nowrap;
     }
 
-    /* Questions */
     .question { margin-bottom: 16px; page-break-inside: avoid; }
     .question p { margin: 0 0 5px; font-weight: bold; }
     .choice { margin-left: 22px; margin-bottom: 3px; }
@@ -246,7 +243,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 gap-0" hideClose>
-        {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b shrink-0">
           <div>
             <DialogTitle className="text-lg font-bold text-foreground">{exam.examPaperName}</DialogTitle>
@@ -258,7 +254,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {/* Reload button */}
             <Button
               variant="outline"
               size="sm"
@@ -270,7 +265,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
               Reload
             </Button>
 
-            {/* Print button */}
             <Button
               variant="outline"
               size="sm"
@@ -299,7 +293,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
           </div>
         </div>
 
-        {/* Print status banner */}
         {printStatus === 'success' && (
           <div className="px-6 py-2 bg-green-50 border-b border-green-200 text-sm text-green-700 flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -312,7 +305,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
           </div>
         )}
 
-        {/* Body */}
         <div className="overflow-y-auto flex-1 p-6">
           {loading && (
             <div className="text-center py-16 text-gray-400">
@@ -362,7 +354,6 @@ export function ExamPreviewModal({ exam, onClose }: Props) {
           )}
         </div>
 
-        {/* Footer */}
         <div className="px-6 py-3 border-t bg-muted text-xs text-muted-foreground shrink-0 flex items-center justify-between">
           <span>Đáp án đúng được đánh dấu màu xanh lá · Chỉ hiển thị cho Admin và Quản lý Khoa</span>
           {preview && <span>{preview.questions.length} câu hỏi</span>}

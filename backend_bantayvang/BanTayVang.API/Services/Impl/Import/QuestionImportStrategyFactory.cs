@@ -20,7 +20,6 @@ namespace BanTayVang.API.Services.Impl.Import
 
             var normalizedName = questionTypeName.Trim().ToLower();
 
-            // Khớp cả tên đầy đủ lẫn viết tắt từ DB (TN / TL)
             bool isMultipleChoice = normalizedName == "tn"
                 || normalizedName.Contains("trắc nghiệm") || normalizedName.Contains("trac nghiem")
                 || normalizedName.Contains("tr?c nghi?m") || normalizedName.Contains("multiple");

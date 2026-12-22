@@ -28,7 +28,6 @@ export function QuestionsPage() {
 
   const isDeptManager = useIsDeptManager()
   const isAdmin = !isDeptManager
-  // Khoa của DeptManager: ưu tiên deptManagerDeptName, fallback department
   const myKhoa = currentUser?.deptManagerDeptName || currentUser?.department || null
 
   const [khoaList, setKhoaList] = useState<string[]>([])
@@ -40,15 +39,12 @@ export function QuestionsPage() {
   const [editingQuestion, setEditingQuestion] = useState<QuestionDto | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  // BUG FIX #3: filterRef luôn giữ giá trị filter mới nhất,
-  // tránh stale closure trong onSuccess của ImportExcelDialog.
   const filterRef = useRef(filter)
   useEffect(() => { filterRef.current = filter }, [filter])
 
   useEffect(() => {
     dispatch(fetchQuestionTypes())
     
-    // Fetch all active departments to populate the department filters dynamically
     if (isAdmin) {
       departmentApi.getAll({ status: true, pageSize: 100 })
         .then((res) => {
@@ -58,7 +54,6 @@ export function QuestionsPage() {
         .catch(() => {})
     }
 
-    // Fetch exams and tests
     examCampaignApi.getAll()
       .then((res) => {
         if (res.data?.success && res.data.data) {
@@ -77,7 +72,6 @@ export function QuestionsPage() {
   }, [dispatch, isAdmin])
 
   useEffect(() => {
-    // Nếu là DeptManager, bắt buộc filter theo khoa của họ
     if (isDeptManager && myKhoa) {
       dispatch(setFilter({ department: myKhoa, pageNumber: 1 }))
     }
@@ -89,11 +83,9 @@ export function QuestionsPage() {
 
   const handleFilterChange = useCallback(
     (changes: Partial<QuestionFilterDto>) => {
-      // DeptManager không được thay đổi department
       if (isDeptManager && myKhoa && 'department' in changes) {
         changes = { ...changes, department: myKhoa }
       }
-      // Reset examPaperId if examCampaignId is explicitly changed/cleared, unless examPaperId is also being set
       if ('examCampaignId' in changes && !('examPaperId' in changes)) {
         changes.examPaperId = undefined
       }
@@ -133,7 +125,6 @@ export function QuestionsPage() {
   async function handleFormSubmit(data: CreateQuestionFormData) {
     setSubmitting(true)
     try {
-      // DeptManager: tự động gán khoa của mình vào câu hỏi
       const submitData = isDeptManager && myKhoa
         ? { ...data, department: myKhoa }
         : data

@@ -22,9 +22,6 @@ interface ImportResult {
   errors?: string[]
 }
 
-// -------------------------------------------------------
-// Bước 2: Màn hình Preview — xem và sửa đáp án mẫu
-// -------------------------------------------------------
 function PreviewStep({
   questions,
   onBack,
@@ -62,7 +59,6 @@ function PreviewStep({
                 <p className="text-sm text-gray-800 leading-snug">{q.content}</p>
               </div>
 
-              {/* Đáp án mẫu — tùy chọn */}
               <div className="pl-7">
                 <label className="block text-[11px] font-semibold text-gray-500 mb-1">
                   Đáp án mẫu <span className="text-gray-400 font-normal">(tùy chọn)</span>
@@ -96,9 +92,6 @@ function PreviewStep({
   )
 }
 
-// -------------------------------------------------------
-// Main Dialog
-// -------------------------------------------------------
 export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDialogProps) {
   const [file, setFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
@@ -148,7 +141,6 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
     e.target.value = ''
   }
 
-  // Bước 1: Preview (chỉ áp dụng cho Tự luận)
   async function handlePreview() {
     if (!file || !selectedKhoa || selectedLoai === null) return
     setIsUploading(true)
@@ -168,7 +160,6 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
     }
   }
 
-  // Bước 2: Import thật (kèm đáp án mẫu đã chỉnh)
   async function handleConfirmImport(editedQuestions: QuestionDto[]) {
     if (selectedLoai === null) return
     setIsImporting(true)
@@ -198,7 +189,6 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
     }
   }
 
-  // Import trực tiếp (Trắc nghiệm không cần preview)
   async function handleDirectImport() {
     if (!file || !selectedKhoa || selectedLoai === null) return
     setIsUploading(true)
@@ -229,13 +219,7 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !isUploading && !isImporting) onOpenChange(false) }}>
-      {/* BUG FIX: same footer-clipping issue as import-excel-dialog.tsx - base DialogContent caps
-          height at 90vh, but overriding overflow to hidden while keeping a fixed max-h on just
-          the middle section let header+content+footer exceed 90vh on short viewports, clipping
-          the footer (and its "Import"/"Xác nhận" button) off entirely with no way to scroll to it.
-          flex column + flex-1 on the middle section keeps header/footer always visible. */}
       <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden flex flex-col" hideClose>
-        {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-info/15 rounded-xl">
@@ -255,7 +239,6 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
           </DialogClose>
         </div>
 
-        {/* STEP 2: Preview */}
         {previewQuestions ? (
           <PreviewStep
             questions={previewQuestions}
@@ -265,9 +248,7 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
           />
         ) : (
           <>
-            {/* STEP 1: Cấu hình + Upload */}
             <div className="p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
-              {/* Chọn Khoa */}
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
                   <Building2 className="h-4 w-4 text-blue-600" />
@@ -297,7 +278,6 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
                 )}
               </div>
 
-              {/* Chọn loại */}
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
                   <HelpCircle className="h-4 w-4 text-indigo-600" />
@@ -327,7 +307,6 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
                 </div>
               </div>
 
-              {/* Upload + Template */}
               {isFormValid ? (
                 <div className="space-y-4 pt-1">
                   <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-left">
@@ -375,7 +354,6 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
                 </div>
               )}
 
-              {/* Kết quả */}
               {result && (
                 <div className={`p-3.5 rounded-xl text-sm border ${result.success ? 'bg-green-50 text-green-800 border-green-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
                   <div className="flex gap-2">
@@ -394,7 +372,6 @@ export function ImportWordDialog({ open, onOpenChange, onSuccess }: ImportWordDi
               )}
             </div>
 
-            {/* Footer */}
             <div className="flex justify-end gap-2 p-4 border-t border-gray-100 bg-gray-50/50 shrink-0">
               <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isUploading} className="rounded-lg font-medium text-xs">Hủy bỏ</Button>
               {isTuLuan ? (

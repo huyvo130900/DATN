@@ -25,27 +25,21 @@ export const examCampaignApi = {
   delete: (id: number) =>
     apiClient.delete<ApiResponse>(`/ExamCampaign/${id}`),
 
-  // Sinh đề cho kỳ thi
   checkExamGeneration: (examCampaignId: number, config: ExamGenerationConfig) =>
     apiClient.post<ApiResponse<ExamCheckResult>>(`/ExamCampaign/${examCampaignId}/check-generation`, config),
 
   generateExams: (examCampaignId: number, config: ExamGenerationConfig) =>
     apiClient.post<ApiResponse>(`/ExamCampaign/${examCampaignId}/generate-exams`, config),
 
-  // Báo cáo "ai đủ điều kiện thi / ai đã thi" theo (các) khoa của kỳ thi
   getEligibility: (examCampaignId: number) =>
     apiClient.get<ApiResponse<ExamCampaignEligibilityDto[]>>(`/ExamCampaign/${examCampaignId}/eligibility`),
 
-  // Úp danh sách Excel/CSV để chỉ định người được thi (chế độ AccessMode = AssignedList)
   assignFromExcel: (examCampaignId: number, file: File) => {
     const formData = new FormData()
     formData.append('file', file)
     return apiClient.post<ApiResponse<AssignFromExcelResultDto>>(
       `/ExamCampaign/${examCampaignId}/assign-from-excel`,
       formData,
-      // BUG FIX: literal 'multipart/form-data' (no boundary) makes the browser send that exact
-      // Content-Type instead of auto-generating one with a boundary - `undefined` deletes
-      // apiClient's default 'application/json' header so the browser computes it correctly.
       { headers: { 'Content-Type': undefined } }
     )
   },

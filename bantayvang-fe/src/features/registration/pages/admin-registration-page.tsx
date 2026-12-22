@@ -49,7 +49,7 @@ export function AdminRegistrationPage() {
 
   async function handleReject(id: number) {
     const reason = window.prompt('Nhập lý do từ chối (tùy chọn):')
-    if (reason === null) return // Canceled
+    if (reason === null) return
 
     try {
       await registrationApi.reject(id, { reason })

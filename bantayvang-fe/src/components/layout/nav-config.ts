@@ -10,7 +10,6 @@ export interface NavItem {
   icon: LucideIcon
 }
 
-/** Trước đây khai báo trùng lặp trong sidebar.tsx (Admin) và dept-manager-layout.tsx (DeptManager). */
 export const adminNavItems: NavItem[] = [
   { path: '/admin/dashboard', label: 'Tổng quan', icon: LayoutDashboard },
   { path: '/admin/users', label: 'Người dùng', icon: Users },

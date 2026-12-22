@@ -7,9 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// User management controller (admin operations)
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
@@ -26,10 +23,9 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<UserDto>>>> GetUsers([FromQuery] UserFilterDto filter)
         {
-            // DeptManager: chỉ thấy thí sinh (role=3) thuộc khoa của mình
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
-                filter.RoleId = 3; // Student only
+                filter.RoleId = 3;
                 if (!DepartmentAuthHelper.TryGetScopedDepartment(User, out var myDepartment))
                 {
                     return BadRequest(BaseResponseDto<List<UserDto>>.FailureResult(
@@ -70,7 +66,7 @@ namespace BanTayVang.API.Controllers
                         DepartmentAuthHelper.NoScopeMessage));
                 }
                 createDto.Department = myDepartment;
-                if (createDto.RoleId != 3) // DeptManager can only create students
+                if (createDto.RoleId != 3)
                 {
                     return Forbid();
                 }
@@ -101,7 +97,7 @@ namespace BanTayVang.API.Controllers
                 }
                 updateDto.Department = myDepartment;
 
-                if (updateDto.RoleId != 3) // DeptManager can only manage students
+                if (updateDto.RoleId != 3)
                 {
                     return Forbid();
                 }
@@ -227,7 +223,6 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto>> BulkHardDeleteUsers([FromBody] List<int> ids)
         {
-            // Similar to HardDeleteUser, we need to make sure the user isn't trying to hard delete themselves
             var currentUserId = DepartmentAuthHelper.GetUserId(User);
             if (currentUserId.HasValue && ids.Contains(currentUserId.Value))
             {

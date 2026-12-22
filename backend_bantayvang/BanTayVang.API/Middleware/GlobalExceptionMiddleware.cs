@@ -4,11 +4,6 @@ using System.Text.Json;
 
 namespace BanTayVang.API.Middleware
 {
-    /// <summary>
-    /// Global exception handling middleware
-    /// OWASP A09: Security Logging - Centralized error logging
-    /// OWASP A05: Don't expose internal errors in production
-    /// </summary>
     public class GlobalExceptionMiddleware
     {
         private readonly RequestDelegate _next;

@@ -207,13 +207,10 @@ interface KyThiItem {
   id: number; campaignName: string; campaignCode: string
   startTime?: string; endTime?: string
   status: string; soCaThi?: number; organizedBy?: string
-  // Kỳ thi giờ có thể gán 1-n khoa (xem ky-thi/types.ts ExamCampaignDto.departmentNames) -
-  // organizedBy một mình không còn đủ để biết kỳ thi này thuộc (các) khoa nào.
   departmentNames?: string[]
   minPassQuestions?: number | null
 }
 
-// Match actual backend ExamResultDetailDto camelCase fields
 interface ThiSinhResult {
   examSubmissionId: number
   userId?: number
@@ -256,7 +253,6 @@ export function ResultsByKyThiPage() {
   const [search, setSearch] = useState('')
   const [filterXepLoai, setFilterXepLoai] = useState('')
 
-  // Search & Filter states for exams
   const [filterKyThiName, setFilterKyThiName] = useState('')
   const [filterKyThiKhoa, setFilterKyThiKhoa] = useState('')
   const [filterKyThiStartDate, setFilterKyThiStartDate] = useState('')
@@ -285,7 +281,6 @@ export function ResultsByKyThiPage() {
     return date.getTime()
   }
 
-  // Báo lỗi khoảng thời gian
   const dateError = useMemo(() => {
     const isStartEmpty = !filterKyThiStartDate || filterKyThiStartDate === 'dd/mm/yyyy';
     const isEndEmpty = !filterKyThiEndDate || filterKyThiEndDate === 'dd/mm/yyyy';
@@ -321,14 +316,12 @@ export function ResultsByKyThiPage() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false)
   const [selectedExportexamPaperId, setSelectedExportexamPaperId] = useState<number | null>(null)
 
-
   async function loadResults(examCampaignId: number) {
     setLoading(true)
     try {
       const res = await apiClient.get(`/Grading/by-exam-campaign/${examCampaignId}`)
       const data: ThiSinhResult[] = res.data?.data || []
       setResults(data)
-      // Build visibility map: examPaperId -> isResultPublished
       const vis: Record<number, boolean> = {}
       data.forEach((r) => {
         if (r.examPaperId !== undefined) vis[r.examPaperId] = r.isResultPublished ?? false
@@ -344,11 +337,6 @@ export function ResultsByKyThiPage() {
       const res = await apiClient.get('/ExamCampaign')
       let list: KyThiItem[] = res.data?.data || []
 
-      // DeptManager chỉ thấy kỳ thi của khoa mình
-      // BUG FIX: chỉ so sánh organizedBy (chuỗi tự do) trong khi kỳ thi giờ có thể gán 1-n khoa
-      // qua departmentNames - 1 kỳ thi gán đúng khoa của DeptManager nhưng có organizedBy khác
-      // (hoặc rỗng) sẽ biến mất khỏi danh sách của họ, khiến họ không xem/công bố được kết quả
-      // của chính khoa mình.
       if (isDeptManager && myKhoa) {
         list = list.filter((k) => k.departmentNames?.includes(myKhoa) || k.organizedBy === myKhoa)
       }
@@ -359,7 +347,7 @@ export function ResultsByKyThiPage() {
         const found = list.find((k) => k.id === parseInt(preselect))
         if (found) { setSelectedKyThi(found); loadResults(found.id) }
       }
-    } catch { /* ignore */ }
+    } catch { }
     finally { setLoading(false) }
   }
 
@@ -378,8 +366,6 @@ export function ResultsByKyThiPage() {
       }))
     }
   }, [selectedKyThi])
-
-
 
   const handleSelectKyThi = (kt: KyThiItem) => {
     setSelectedKyThi(kt)
@@ -464,28 +450,23 @@ export function ResultsByKyThiPage() {
     }
   }
 
-  // Lấy tất cả các khoa từ danh sách kỳ thi để hiển thị trong bộ lọc
   const uniqueDeptsFilter = useMemo(() => {
     const depts = new Set(kyThiList.flatMap(k => k.departmentNames?.length ? k.departmentNames : (k.organizedBy ? [k.organizedBy] : [])))
     return Array.from(depts).sort()
   }, [kyThiList])
 
-  // Lọc kỳ thi theo tên, khoa và khoảng thời gian
   const filteredKyThiList = useMemo(() => {
     return kyThiList.filter(kt => {
       const matchName = !filterKyThiName.trim() ||
         kt.campaignName?.toLowerCase().includes(filterKyThiName.toLowerCase()) ||
         kt.campaignCode?.toLowerCase().includes(filterKyThiName.toLowerCase())
 
-      // BUG FIX: chỉ so sánh organizedBy trong khi kỳ thi giờ có thể gán 1-n khoa qua
-      // departmentNames - dùng cả 2 để không làm biến mất kỳ thi đa khoa khỏi bộ lọc.
       const matchKhoa = !filterKyThiKhoa || (
         filterKyThiKhoa === 'Tất cả các khoa'
           ? !kt.organizedBy && !kt.departmentNames?.length
           : kt.departmentNames?.includes(filterKyThiKhoa) || kt.organizedBy === filterKyThiKhoa
       )
 
-      // Lọc theo khoảng thời gian nếu người dùng nhập cả 2 mốc và mốc 2 >= mốc 1
       let matchDate = true
       if (filterKyThiStartDate && filterKyThiEndDate) {
         const startMs = parseDateToMs(filterKyThiStartDate)
@@ -508,7 +489,6 @@ export function ResultsByKyThiPage() {
     })
   }, [kyThiList, filterKyThiName, filterKyThiKhoa, filterKyThiStartDate, filterKyThiEndDate])
 
-  // Nhóm các kỳ thi đã lọc theo khoa
   const groupedExams = useMemo(() => {
     const groups: Record<string, KyThiItem[]> = {}
 
@@ -520,8 +500,6 @@ export function ResultsByKyThiPage() {
       groups[deptName].push(kt)
     })
 
-    // Sắp xếp các kỳ thi trong mỗi khoa theo thời gian bắt đầu giảm dần (gần đây nhất trước)
-    // và chỉ lấy tối đa 10 kỳ thi gần đây nhất
     const sortedGroups: Record<string, KyThiItem[]> = {}
     Object.keys(groups).forEach(deptName => {
       const sortedList = [...groups[deptName]].sort((a, b) => {
@@ -538,7 +516,6 @@ export function ResultsByKyThiPage() {
     return sortedGroups
   }, [filteredKyThiList])
 
-  // Sắp xếp các khoa: 'Tất cả các khoa' lên đầu, sau đó theo bảng chữ cái tiếng Việt
   const sortedGroupKeys = useMemo(() => {
     const keys = Object.keys(groupedExams)
     return keys.sort((a, b) => {
@@ -548,10 +525,8 @@ export function ResultsByKyThiPage() {
     })
   }, [groupedExams])
 
-
   const hasThreshold = selectedKyThi?.minPassQuestions !== undefined && selectedKyThi?.minPassQuestions !== null;
 
-  // Extract unique exams that have submissions in this campaign
   const uniqueDeThis = (() => {
     const map = new Map<number, { id: number; examPaperName: string; examPaperCode: string }>()
     results.forEach((r) => {
@@ -566,13 +541,11 @@ export function ResultsByKyThiPage() {
     return Array.from(map.values())
   })()
 
-  // Filter raw results by selected exam (if any) before grouping and stats
   const resultsFilteredByDeThi = (() => {
     if (!selectedexamPaperId) return results
     return results.filter((r) => r.examPaperId === selectedexamPaperId)
   })()
 
-  // Group attempts by candidate
   const groupedCandidates = (() => {
     const map: Record<string, ThiSinhResult[]> = {}
     resultsFilteredByDeThi.forEach((r) => {
@@ -592,12 +565,11 @@ export function ResultsByKyThiPage() {
     })
   })()
 
-  // Get currently selected attempt for each candidate
   const candidatesWithSelectedAttempt = useMemo(() => {
     return groupedCandidates.map((c) => {
       let selectedAttempt = c.attempts.find((a) => a.examSubmissionId === selectedexamSubmissionIdByUser[c.userKey])
       if (!selectedAttempt) {
-        selectedAttempt = c.attempts[c.attempts.length - 1] // Default to latest attempt
+        selectedAttempt = c.attempts[c.attempts.length - 1]
       }
       return {
         ...c,
@@ -606,7 +578,6 @@ export function ResultsByKyThiPage() {
     })
   }, [groupedCandidates, selectedexamSubmissionIdByUser])
 
-  // Filter and search based on selected attempt
   const filtered = useMemo(() => {
     return candidatesWithSelectedAttempt.filter(c => {
       const r = c.selectedAttempt
@@ -624,8 +595,6 @@ export function ResultsByKyThiPage() {
     })
   }, [candidatesWithSelectedAttempt, search, filterXepLoai, hasThreshold, selectedKyThi])
 
-  // BUG FIX: thiếu case 'TamDung' nên kỳ thi tạm dừng rơi vào fallback và hiện thẳng mã trạng
-  // thái thô "TamDung" thay vì nhãn tiếng Việt - đồng bộ lại màu/nhãn theo ky-thi-table.tsx.
   const trangThaiColor = (t: string) => ({
     'DangDienRa': 'bg-success/10 text-success',
     'DaKetThuc': 'bg-muted text-muted-foreground',
@@ -637,9 +606,6 @@ export function ResultsByKyThiPage() {
     'DangDienRa': 'Đang diễn ra', 'DaKetThuc': 'Đã kết thúc', 'DangChuanBi': 'Đang chuẩn bị', 'TamDung': 'Tạm dừng'
   }[t] || t)
 
-  // BUG FIX: used to hand-roll the 9/8/6.5/5 thresholds again with 'text-info' for both >=8 and
-  // >=6.5 - the exact Giỏi/Khá color-collapse bug already fixed on the Badge below (which reuses
-  // getClassificationVariant). Derive from the same shared helper so the two can't drift apart.
   const xepLoaiColor = (d?: number) => {
     if (d === undefined) return 'text-muted-foreground'
     const variant = getClassificationVariant(d)
@@ -668,7 +634,6 @@ export function ResultsByKyThiPage() {
 
   return (
     <div className="flex flex-col lg:flex-row h-full lg:h-[calc(100vh-6rem)] min-h-0 overflow-hidden">
-      {/* Left: ExamCampaign list */}
       <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-border bg-card flex flex-col shrink-0 h-[480px] lg:h-full">
         <div className="px-4 py-4 border-b border-border">
           <h2 className="font-semibold text-foreground/90 flex items-center gap-2">
@@ -679,9 +644,7 @@ export function ResultsByKyThiPage() {
           )}
         </div>
 
-        {/* Search & Filters */}
         <div className="px-4 py-3 border-b border-border space-y-3 bg-muted/30">
-          {/* Exam Name Search */}
           <div className="space-y-1">
             <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Tên kỳ thi</label>
             <div className="relative">
@@ -696,7 +659,6 @@ export function ResultsByKyThiPage() {
             </div>
           </div>
 
-          {/* Department Filter (Admin only) */}
           {isAdmin && (
             <div className="space-y-1">
               <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Khoa / Phòng</label>
@@ -716,7 +678,6 @@ export function ResultsByKyThiPage() {
             </div>
           )}
 
-          {/* Date Range Filter */}
           <div className="space-y-2">
             <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Khoảng thời gian thi</label>
             <div className="grid grid-cols-2 gap-2">
@@ -778,7 +739,6 @@ export function ResultsByKyThiPage() {
             )}
           </div>
 
-          {/* Reset Filters button */}
           {(filterKyThiName || filterKyThiKhoa || filterKyThiStartDate || filterKyThiEndDate) && (
             <button
               onClick={() => {
@@ -794,7 +754,6 @@ export function ResultsByKyThiPage() {
           )}
         </div>
 
-        {/* Grouped Exams List */}
         <div className="flex-1 overflow-y-auto divide-y divide-border">
           {sortedGroupKeys.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground text-sm">
@@ -806,7 +765,6 @@ export function ResultsByKyThiPage() {
               const exams = groupedExams[deptName]
               return (
                 <div key={deptName} className="flex flex-col">
-                  {/* Group Header */}
                   <button
                     onClick={() => {
                       setExpandedGroups(prev => ({
@@ -831,7 +789,6 @@ export function ResultsByKyThiPage() {
                     </Badge>
                   </button>
 
-                  {/* Group Body */}
                   {isExpanded && (
                     <div className="bg-card flex flex-col">
                       {exams.map(kt => (
@@ -865,7 +822,6 @@ export function ResultsByKyThiPage() {
         </div>
       </div>
 
-      {/* Right: Results */}
       <div className="flex-1 overflow-auto">
         {!selectedKyThi ? (
           <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-3 py-12">
@@ -907,7 +863,6 @@ export function ResultsByKyThiPage() {
               }
             />
 
-            {/* Stats */}
             <div className="grid grid-cols-4 gap-4">
               {(hasThreshold
                 ? [
@@ -934,7 +889,6 @@ export function ResultsByKyThiPage() {
               ))}
             </div>
 
-            {/* Filters */}
             <div className="flex flex-wrap gap-3">
               <div className="relative flex-1 min-w-[180px] max-w-sm">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -1106,7 +1060,6 @@ export function ResultsByKyThiPage() {
         )}
       </div>
 
-      {/* Export Selection Modal */}
       <Dialog open={isExportModalOpen} onOpenChange={setIsExportModalOpen}>
         {selectedKyThi && (
           <DialogContent className="max-w-md p-0 gap-0 overflow-hidden" hideClose>

@@ -13,9 +13,6 @@ using Microsoft.Extensions.Logging;
 
 namespace BanTayVang.API.Services.Impl.Exams
 {
-    /// <summary>
-    /// Exam submission service implementation following SOLID principles and OWASP security
-    /// </summary>
     public class ExamSubmissionService : IExamSubmissionService
     {
         private readonly IExamSubmissionRepository _examSubmissionRepository;
@@ -63,7 +60,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                 _logger.LogInformation("Saving answer for user {UserId}, session {SessionId}, question {QuestionId}",
                     userId, answerDto.ExamSubmissionId, answerDto.QuestionId);
 
-                // OWASP A03: Injection - Input validation
                 var validationResult = await ValidateAnswerAsync(answerDto, cancellationToken);
                 if (!validationResult.Success)
                 {
@@ -78,7 +74,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // OWASP A01: Broken Access Control - Verify ownership
                 var examSubmission = await _examSubmissionRepository.GetByIdAsync(answerDto.ExamSubmissionId);
                 if (examSubmission == null || examSubmission.UserId != userId)
                 {
@@ -122,11 +117,9 @@ namespace BanTayVang.API.Services.Impl.Exams
                     }
                 }
 
-                // Check if exam time has expired
                 var examPaper = await _examPaperRepository.GetByIdAsync(examSubmission.ExamPaperId!.Value);
                 if (IsExamExpired(examPaper, examSubmission.StartTime, await GetExtraMinutesAsync(userId, examSubmission.ExamPaperId)))
                 {
-                    // Auto-submit expired exam
                     await AutoSubmitExpiredExam(examSubmission, userId, cancellationToken);
 
                     return new BaseResponseDto
@@ -136,7 +129,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // OWASP A03: Injection - Sanitize input data
                 var detail = new SubmissionDetail
                 {
                     ExamSubmissionId = answerDto.ExamSubmissionId,
@@ -184,7 +176,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             {
                 _logger.LogInformation("Submitting exam for user {UserId}, session {SessionId}", userId, submitDto.ExamSubmissionId);
 
-                // OWASP A01: Broken Access Control - Verify ownership
                 var examSubmission = await _examSubmissionRepository.GetWithDetailsAsync(submitDto.ExamSubmissionId);
                 if (examSubmission == null || examSubmission.UserId != userId)
                 {
@@ -228,7 +219,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     }
                 }
 
-                // OWASP A04: Insecure Design - Transaction integrity
                 using var transaction = await _examSubmissionRepository.BeginTransactionAsync();
                 try
                 {
@@ -246,7 +236,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         };
                     }
 
-                    // Nhóm danh sách câu trả lời theo QuestionId để dọn dẹp và lưu đồng bộ
                     var answersByQuestion = submitDto.Answers
                         .GroupBy(a => a.QuestionId)
                         .ToList();
@@ -259,14 +248,13 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                     foreach (var answer in answersByQuestion.SelectMany(g => g))
                     {
-                        // ValidateAnswerAsync chỉ kiểm tra dữ liệu trong bộ nhớ, không truy vấn DB
                         var validationResult = await ValidateAnswerAsync(answer, cancellationToken);
                         if (!validationResult.Success)
                         {
                             await _securityService.LogSecurityEventAsync("INVALID_ANSWER_IN_SUBMISSION",
                                 $"User {userId} submitted invalid answer in final submission",
                                 userId, "High", cancellationToken);
-                            continue; // Bỏ qua đáp án không hợp lệ nhưng không làm dừng cả bài thi
+                            continue;
                         }
 
                         detailsToSave.Add(new SubmissionDetail
@@ -283,10 +271,8 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                     await _submissionDetailRepository.AddRangeAsync(detailsToSave);
 
-                    // Grade the exam automatically (MCQs graded, Essays left ungraded)
                     var (correctAnswers, totalScore) = await GradeExamAsync(submitDto.ExamSubmissionId);
 
-                    // Update exam status
                     examSubmission.Status = "Completed";
                     examSubmission.SubmitTime = DateTime.UtcNow.AddHours(7);
                     examSubmission.CorrectAnswers = correctAnswers;
@@ -299,8 +285,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         $"User {userId} successfully submitted exam session {submitDto.ExamSubmissionId} with score {totalScore}",
                         userId, "Info", cancellationToken);
 
-                    // [FIX] Thiếu tín hiệu này -> Giám thị không biết thí sinh đã tự nộp bài,
-                    // thẻ vẫn hiển thị "đang thi" cho tới khi F5 lại trang.
                     if (examSubmission.ExamCampaignId.HasValue)
                     {
                         await _examMonitorNotifier.NotifyExamSubmitted(
@@ -370,9 +354,6 @@ namespace BanTayVang.API.Services.Impl.Exams
 
             await AutoSubmitExpiredExam(examSubmission, examSubmission.UserId!.Value, CancellationToken.None);
 
-            // [FIX v2] supervisorId == null nghĩa là hệ thống tự khóa do vượt ngưỡng cảnh báo
-            // (xem ExamService.LogSuspiciousActivityAsync), không phải giám thị bấm nút "Đuổi thi".
-            // Ghi log rõ ràng để phân biệt 2 nguồn gốc, tránh nhầm audit trail.
             var actionType = supervisorId.HasValue ? "EXAM_FORCE_SUBMITTED_BY_SUPERVISOR" : "EXAM_AUTO_LOCKED_BY_SYSTEM";
             var actionDescription = supervisorId.HasValue
                 ? $"Giám thị (userId={supervisorId}) buộc nộp bài thi submission #{examSubmissionId}"
@@ -390,9 +371,6 @@ namespace BanTayVang.API.Services.Impl.Exams
 
             await _examMonitorNotifier.NotifyForceSubmitTriggered(examSubmissionId);
 
-            // [FIX] Trước đây thiếu tín hiệu này -> thẻ thí sinh bên màn hình Giám thị bị kẹt ở
-            // trạng thái đỏ/đang thi cho tới khi F5 lại trang. AutoSubmitExpiredExam đã set
-            // examSubmission.Status/TotalScore trên cùng instance này (tracked by EF) nên dùng lại luôn.
             if (examSubmission.ExamCampaignId.HasValue)
             {
                 await _examMonitorNotifier.NotifyExamSubmitted(
@@ -421,8 +399,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         await AutoSubmitExpiredExam(examSubmission, examSubmission.UserId!.Value, cancellationToken);
                         submittedCount++;
 
-                        // [FIX v2] Trước đây thiếu tín hiệu này -> giám thị nhìn thấy thẻ thí sinh kẹt ở
-                        // trạng thái "Đang thi" mãi dù DB đã Completed do hết giờ, phải F5 mới cập nhật.
                         if (examSubmission.ExamCampaignId.HasValue)
                         {
                             await _examMonitorNotifier.NotifyExamSubmitted(
@@ -467,7 +443,6 @@ namespace BanTayVang.API.Services.Impl.Exams
         {
             try
             {
-                // OWASP A03: Injection - Input validation
                 if (answerDto.ExamSubmissionId <= 0)
                 {
                     return new BaseResponseDto<bool>
@@ -488,7 +463,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // Validate text input length (OWASP A04: Insecure Design)
                 if (!string.IsNullOrEmpty(answerDto.EssayAnswer) && answerDto.EssayAnswer.Length > 5000)
                 {
                     return new BaseResponseDto<bool>
@@ -499,7 +473,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // Validate choice ID if provided
                 if (answerDto.SelectedOptionId.HasValue && answerDto.SelectedOptionId.Value <= 0)
                 {
                     return new BaseResponseDto<bool>
@@ -510,7 +483,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // Check for malicious content (basic XSS prevention)
                 if (ContainsMaliciousContent(answerDto.EssayAnswer))
                 {
                     return new BaseResponseDto<bool>
@@ -585,18 +557,12 @@ namespace BanTayVang.API.Services.Impl.Exams
 
         #region Private Helper Methods
 
-        /// <summary>
-        /// Tinh diem quy doi thang 10
-        /// </summary>
         public static double CalculateTotalScore(double sumScoreObtained, int totalQuestions)
         {
             if (totalQuestions <= 0) return 0;
             return Math.Round(sumScoreObtained * 10.0 / totalQuestions, 2);
         }
 
-        /// <summary>
-        /// Automatically grades the multiple-choice questions (MCQs) of an exam and leaves essay questions ungraded (null)
-        /// </summary>
         private async Task<(int CorrectAnswers, double TotalScore)> GradeExamAsync(int examSubmissionId)
         {
             var examSubmission = await _context.ExamSubmissions.FirstOrDefaultAsync(e => e.Id == examSubmissionId);
@@ -622,7 +588,6 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                 if (isEssay)
                 {
-                    // For essays, leave ScoreObtained as null (or whatever the user has manually graded)
                     var existingScore = group.FirstOrDefault()?.ScoreObtained;
                     foreach (var ct in group)
                     {
@@ -655,9 +620,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             return (correctAnswers, totalScore);
         }
 
-        /// <summary>
-        /// Auto-submit an expired exam
-        /// </summary>
         private async Task AutoSubmitExpiredExam(ExamSubmission examSubmission, int userId, CancellationToken cancellationToken)
         {
             var claimed = await _context.ExamSubmissions
@@ -672,10 +634,8 @@ namespace BanTayVang.API.Services.Impl.Exams
 
             _logger.LogInformation("Auto-submitting expired exam session {SessionId} for user {UserId}", examSubmission.Id, userId);
 
-            // Grade exam automatically
             var (correctAnswers, totalScore) = await GradeExamAsync(examSubmission.Id);
 
-            // Update exam status
             examSubmission.Status = "Completed";
             examSubmission.SubmitTime = DateTime.UtcNow.AddHours(7);
             examSubmission.CorrectAnswers = correctAnswers;
@@ -688,9 +648,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                 userId, "Info", cancellationToken);
         }
 
-        /// <summary>
-        /// Check if exam time has expired
-        /// </summary>
         private bool IsExamExpired(ExamPaper? examPaper, DateTime? sessionStartTime, int extraMinutes = 0)
         {
             if (examPaper?.DurationMinutes == null || sessionStartTime == null)
@@ -712,17 +669,11 @@ namespace BanTayVang.API.Services.Impl.Exams
                 .FirstOrDefaultAsync();
         }
 
-
-
-        /// <summary>
-        /// OWASP A03: Injection - Sanitize text input to prevent XSS and injection
-        /// </summary>
         private string? SanitizeTextInput(string? input)
         {
             if (string.IsNullOrEmpty(input))
                 return input;
 
-            // Basic sanitization - in production, use a proper sanitizer
             return input
                 .Replace("<script", "&lt;script")
                 .Replace("</script>", "&lt;/script&gt;")
@@ -734,9 +685,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                 .Trim();
         }
 
-        /// <summary>
-        /// Check for malicious content in user input
-        /// </summary>
         private bool ContainsMaliciousContent(string? input)
         {
             if (string.IsNullOrEmpty(input))
@@ -765,6 +713,4 @@ namespace BanTayVang.API.Services.Impl.Exams
         #endregion
     }
 }
-
-
 

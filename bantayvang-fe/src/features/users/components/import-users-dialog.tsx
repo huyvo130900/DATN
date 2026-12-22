@@ -41,7 +41,6 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
     try {
       const res = await usersApi.importExcel(file)
       if (res.data.data) {
-        // Luôn hiển thị result nếu có data (dù success=false)
         setResult(res.data.data as ImportResult)
         if ((res.data.data as ImportResult).success > 0) {
           onSuccess()
@@ -54,7 +53,6 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
     } catch (err: any) {
       const errData = (err as { response?: { data?: { data?: ImportResult; message?: string } } })?.response?.data
       if (errData?.data) {
-        // 400 response vẫn có thể kèm chi tiết lỗi từng dòng
         setResult(errData.data)
       } else {
         setError(errData?.message || 'Có lỗi khi nhập file')
@@ -89,7 +87,6 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !importing && handleClose()}>
       <DialogContent className="max-w-md max-h-[90vh] p-0 gap-0 overflow-hidden flex flex-col" hideClose>
-        {/* Header */}
         <div className="flex items-center justify-between p-4 border-b shrink-0 bg-muted/50">
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5 text-success" />
@@ -102,9 +99,7 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
           </DialogClose>
         </div>
 
-        {/* Content body (Scrollable) */}
         <div className="p-5 space-y-4 overflow-y-auto flex-1">
-          {/* Step 1: Download template */}
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
             <p className="text-sm font-semibold text-blue-800 mb-1">Bước 1 — Tải file mẫu Excel</p>
             <p className="text-xs text-blue-600 mb-3">
@@ -121,7 +116,6 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
             </Button>
           </div>
 
-          {/* Step 2: Upload */}
           <div>
             <p className="text-sm font-semibold text-gray-700 mb-2">Bước 2 — Chọn file đã điền thông tin</p>
             <div
@@ -154,7 +148,6 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
             </div>
           </div>
 
-          {/* Columns info */}
           <div className="bg-gray-50 rounded-xl p-3 border">
             <p className="text-xs font-semibold text-gray-600 mb-2">Các cột trong file mẫu:</p>
             <div className="grid grid-cols-2 gap-1">
@@ -171,7 +164,6 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
             <p className="text-xs text-gray-400 mt-2">* Bắt buộc. Tài khoản dùng làm mã nhân viên đăng nhập. Mật khẩu mặc định là "123456". Vai trò mặc định là Thí sinh.</p>
           </div>
 
-          {/* Error */}
           {error && (
             <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl p-3">
               <AlertTriangle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
@@ -179,7 +171,6 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
             </div>
           )}
 
-          {/* Result */}
           {result && (
             <div className={`rounded-xl p-4 border ${result.failed === 0 ? 'bg-green-50 border-green-200' : 'bg-yellow-50/70 border-yellow-200'}`}>
               <div className="flex items-center gap-2 mb-3">
@@ -214,7 +205,6 @@ export function ImportUsersDialog({ open, onClose, onSuccess }: ImportUsersDialo
           )}
         </div>
 
-        {/* Footer */}
         <div className="flex justify-end gap-2 p-4 border-t shrink-0 bg-gray-50/50">
           <Button variant="outline" onClick={handleClose} disabled={importing}>
             {result ? 'Đóng' : 'Hủy'}

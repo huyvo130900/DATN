@@ -24,7 +24,7 @@ namespace BanTayVang.API.Services.Impl.Import
             bool isExamImport = false)
         {
             var parsedQuestions = new List<Question>();
-            var rows = worksheet.RowsUsed().Skip(1); // Bỏ qua header
+            var rows = worksheet.RowsUsed().Skip(1);
             int rowNumber = 1;
             var seenContents = new HashSet<string>();
 
@@ -37,12 +37,10 @@ namespace BanTayVang.API.Services.Impl.Import
                 rowNumber++;
                 try
                 {
-                    // 1. Nội dung câu hỏi (Cột 1)
                     var content = row.Cell(1).GetString().Trim();
                     if (string.IsNullOrWhiteSpace(content))
                         continue;
 
-                    // 4. Đọc các lựa chọn A, B, C, D (Cột 2 -> 5)
                     var choices = new List<QuestionOption>();
                     for (int i = 0; i < 4; i++)
                     {
@@ -64,7 +62,6 @@ namespace BanTayVang.API.Services.Impl.Import
                         continue;
                     }
 
-                    // 5. Đáp án đúng (Cột 6) - không phân biệt hoa thường, chấp nhận 'a', 'b', 'c', 'd' hoặc '1', '2', '3', '4'
                     var correctValStr = row.Cell(6).GetString().Trim().ToLowerInvariant();
                     int correctIndex = -1;
                     if (correctValStr == "a" || correctValStr == "1") correctIndex = 1;
@@ -79,8 +76,7 @@ namespace BanTayVang.API.Services.Impl.Import
                     }
                     choices[correctIndex - 1].IsCorrect = true;
 
-                    // 5.5 Độ khó (Cột 7)
-                    string difficulty = "1"; // Mặc định là Dễ (1)
+                    string difficulty = "1";
                     if (!isExamImport)
                     {
                         var doKhoValStr = row.Cell(7).GetString().Trim().ToLowerInvariant();
@@ -89,24 +85,20 @@ namespace BanTayVang.API.Services.Impl.Import
                         else if (doKhoValStr == "1" || doKhoValStr.Contains("dễ") || doKhoValStr.Contains("de")) difficulty = "1";
                     }
 
-                    // 6. Kiểm tra trùng lặp
                     var standardizedContent = content.ToLower();
                     
-                    // Kiểm tra trùng lặp trong cùng file
                     if (!seenContents.Add(standardizedContent))
                     {
                         errors.Add($"Dòng {rowNumber}: Câu hỏi trùng lặp trong cùng file Excel — \"{content}\" — bỏ qua.");
                         continue;
                     }
 
-                    // Kiểm tra trùng lặp với CSDL (chỉ kiểm tra nếu không phải "Không thuộc ngân hàng")
                     if (existingByContent.TryGetValue(standardizedContent, out var existingQuestionId))
                     {
                         errors.Add($"Dòng {rowNumber}: Câu hỏi đã tồn tại trong CSDL (Id: {existingQuestionId}) — \"{content}\"");
                         continue;
                     }
 
-                    // 7. Tạo thực thể câu hỏi
                     var question = new Question
                     {
                         Content = content,
@@ -131,7 +123,6 @@ namespace BanTayVang.API.Services.Impl.Import
 
         public void GenerateTemplate(IXLWorksheet worksheet, bool isExamImport = false)
         {
-            // Thiết lập tiêu đề cột
             var headers = isExamImport 
                 ? new[] 
                 { 
@@ -171,7 +162,6 @@ namespace BanTayVang.API.Services.Impl.Import
             }
             worksheet.Row(1).Height = 42;
 
-            // Dòng dữ liệu mẫu
             var sampleRow = isExamImport
                 ? new object[] 
                 { 

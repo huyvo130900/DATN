@@ -1,6 +1,5 @@
 export interface User {
   id: number
-  // Backend may return either English or Vietnamese field names
   username?: string
   email?: string
   fullName?: string

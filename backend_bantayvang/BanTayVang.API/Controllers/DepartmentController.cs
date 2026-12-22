@@ -11,9 +11,6 @@ using ExcelDataReader;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Quản lý Khoa/Phòng ban - Admin only (trừ GET)
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     public class DepartmentController : ControllerBase
@@ -27,7 +24,6 @@ namespace BanTayVang.API.Controllers
             _logger = logger;
         }
 
-        /// <summary>GET /api/Department - Danh sách khoa (Admin + DeptManager)</summary>
         [HttpGet]
         public async Task<ActionResult<BaseResponseDto<List<DepartmentDto>>>> GetDepartments(
             [FromQuery] bool? status,
@@ -85,7 +81,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>GET /api/Department/{id}</summary>
         [HttpGet("{id}")]
         public async Task<ActionResult<BaseResponseDto<DepartmentDto>>> GetDepartment(int id)
         {
@@ -107,24 +102,18 @@ namespace BanTayVang.API.Controllers
             });
         }
 
-        /// <summary>
-        /// GET /api/Department/my-dashboard — Dashboard dành cho DeptManager (chỉ dữ liệu khoa của mình)
-        /// </summary>
         [HttpGet("my-dashboard")]
         [Authorize]
         public async Task<ActionResult<BaseResponseDto<DepartmentDashboardDto>>> GetMyDashboard()
         {
             try
             {
-                // Lấy thông tin khoa từ JWT claims
                 var khoaId = DepartmentAuthHelper.GetDeptManagerDepartmentId(User);
                 var khoaName = DepartmentAuthHelper.GetDepartmentClaim(User);
 
-                // Admin có thể xem, nhưng cần id khoa cụ thể
                 if (khoaId == null && !DepartmentAuthHelper.IsAdmin(User))
                     return BadRequest(BaseResponseDto<DepartmentDashboardDto>.FailureResult("Tài khoản chưa được gán quản lý khoa nào"));
 
-                // Lấy thông tin khoa
                 Department? khoa = null;
                 if (khoaId.HasValue)
                 {
@@ -140,18 +129,14 @@ namespace BanTayVang.API.Controllers
 
                 var departmentName = khoa.DepartmentName;
 
-                // 1. Đếm câu hỏi của khoa (theo Department string, không bị xóa)
                 var totalQuestions = await _context.Questions
                     .CountAsync(c => c.Department == departmentName && c.IsDeleted != true);
 
-                // 2. Lấy danh sách kỳ thi của khoa (kỳ thi giờ có thể gán cho 1-n khoa qua
-                // ExamCampaignDepartments thay vì đúng 1 khoa)
                 var examCampaignList = await _context.ExamCampaigns
                     .Where(k => k.ExamCampaignDepartments.Any(kd => kd.DepartmentId == khoa.Id))
                     .OrderByDescending(k => k.CreatedAt)
                     .ToListAsync();
 
-                // 6. Nhóm đề thi theo kỳ thi để lấy số liệu
                 var examStats = await _context.ExamCampaigns
                     .Where(k => k.ExamCampaignDepartments.Any(kd => kd.DepartmentId == khoa.Id))
                     .Select(k => new
@@ -203,7 +188,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>POST /api/Department - Tạo khoa mới (Chỉ Admin)</summary>
         [HttpPost]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto<DepartmentDto>>> CreateDepartment([FromBody] CreateDepartmentDto dto)
@@ -240,7 +224,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>PUT /api/Department/{id} - Cập nhật thông tin khoa (Chỉ Admin)</summary>
         [HttpPut("{id}")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto<DepartmentDto>>> UpdateDepartment(int id, [FromBody] UpdateDepartmentDto dto)
@@ -258,7 +241,6 @@ namespace BanTayVang.API.Controllers
             return Ok(new BaseResponseDto<DepartmentDto> { Success = true, Message = "Cập nhật khoa thành công" });
         }
 
-        /// <summary>DELETE /api/Department/{id} - Xóa khoa (Chỉ Admin)</summary>
         [HttpDelete("{id}")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto>> DeleteDepartment(int id)
@@ -267,7 +249,6 @@ namespace BanTayVang.API.Controllers
             if (khoa == null)
                 return NotFound(BaseResponseDto.FailureResult("Không tìm thấy khoa"));
 
-            // Soft delete - đánh dấu inactive thay vì xóa
             khoa.Status = false;
             khoa.UpdatedAt = DateTime.UtcNow.AddHours(7);
             await _context.SaveChangesAsync();
@@ -275,7 +256,6 @@ namespace BanTayVang.API.Controllers
             return Ok(new BaseResponseDto { Success = true, Message = "Đã vô hiệu hóa khoa" });
         }
 
-        /// <summary>POST /api/Department/{id}/assign-manager - Phân công DeptManager (Chỉ Admin)</summary>
         [HttpPost("{id}/assign-manager")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto>> AssignManager(int id, [FromBody] AssignManagerDto dto)
@@ -286,10 +266,8 @@ namespace BanTayVang.API.Controllers
                 if (khoa == null)
                     return NotFound(BaseResponseDto.FailureResult("Không tìm thấy khoa"));
 
-                // DeptManagerId = 0 → xóa quản lý
                 if (dto.DeptManagerId == 0)
                 {
-                    // Nếu có quản lý cũ, xóa mapping trên tài khoản đó
                     if (khoa.DeptManagerId.HasValue)
                     {
                         var oldManager = await _context.Users.FindAsync(khoa.DeptManagerId.Value);
@@ -313,7 +291,6 @@ namespace BanTayVang.API.Controllers
                 if (manager.RoleId != 5)
                     return BadRequest(BaseResponseDto.FailureResult("Tài khoản phải có role Quản lý Khoa (ID=5)"));
 
-                // Nếu khoa đã có quản lý khác, xóa mapping cũ
                 if (khoa.DeptManagerId.HasValue && khoa.DeptManagerId != dto.DeptManagerId)
                 {
                     var oldManager = await _context.Users.FindAsync(khoa.DeptManagerId.Value);
@@ -325,14 +302,11 @@ namespace BanTayVang.API.Controllers
                     }
                 }
 
-                // Assign manager to department
                 khoa.DeptManagerId = dto.DeptManagerId;
                 khoa.UpdatedAt = DateTime.UtcNow.AddHours(7);
 
-                // Also update DeptManagerDeptId and Department string on the user
-                // Department string is used in JWT claim "department_claim" for filtering
                 manager.DeptManagerDeptId = id;
-                manager.Department = khoa.DepartmentName;  // sync string for JWT
+                manager.Department = khoa.DepartmentName;
                 manager.UpdatedAt = DateTime.UtcNow.AddHours(7);
 
                 await _context.SaveChangesAsync();
@@ -346,7 +320,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>POST /api/Department/exam/{ExamPaperId}/toggle-visibility</summary>
         [HttpPost("exam/{ExamPaperId}/toggle-visibility")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto>> ToggleExamVisibility(int ExamPaperId, [FromBody] ExamVisibilityDto dto)
@@ -394,10 +367,6 @@ namespace BanTayVang.API.Controllers
             }
         }
 
-        /// <summary>
-        /// GET /api/Department/import-template
-        /// Download template Excel để import danh sách Khoa/Phòng ban (Admin only)
-        /// </summary>
         [HttpGet("import-template")]
         public IActionResult DownloadImportTemplate()
         {
@@ -473,10 +442,6 @@ namespace BanTayVang.API.Controllers
                 "Template_Import_Departments.xlsx");
         }
 
-        /// <summary>
-        /// POST /api/Department/import
-        /// Import danh sách Khoa/Phòng từ file Excel (Admin only)
-        /// </summary>
         private class DepartmentImportRecord
         {
             public int Row { get; set; }
@@ -486,10 +451,6 @@ namespace BanTayVang.API.Controllers
             public string Description { get; set; } = string.Empty;
         }
 
-        /// <summary>
-        /// POST /api/Department/import
-        /// Import danh sách Khoa/Phòng từ file Excel/CSV (Admin only)
-        /// </summary>
         [HttpPost("import")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<IActionResult> ImportDepartments(IFormFile file)
@@ -722,7 +683,6 @@ namespace BanTayVang.API.Controllers
                     }
                 }
 
-                // Load existing departments into memory to avoid duplicate checking
                 var existingDepartments = await _context.Departments.ToListAsync();
                 var existingDeptCodes = new HashSet<string>(existingDepartments.Select(k => k.DeptCode), StringComparer.OrdinalIgnoreCase);
                 var existingDeptNames = new HashSet<string>(existingDepartments.Select(k => k.DepartmentName), StringComparer.OrdinalIgnoreCase);
@@ -741,7 +701,6 @@ namespace BanTayVang.API.Controllers
                                      statusStr.Equals("1") ||
                                      statusStr.Equals("true", StringComparison.OrdinalIgnoreCase);
 
-                    // Check duplicate by DepartmentName
                     if (existingDeptNames.Contains(departmentName))
                     {
                         skipped++;
@@ -760,7 +719,6 @@ namespace BanTayVang.API.Controllers
                             continue;
                         }
 
-                        // Ensure DeptCode is unique
                         int suffix = 1;
                         string baseDeptCode = deptCode;
                         while (existingDeptCodes.Contains(deptCode))

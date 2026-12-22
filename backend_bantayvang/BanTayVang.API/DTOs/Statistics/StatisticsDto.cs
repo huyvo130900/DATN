@@ -1,8 +1,5 @@
 namespace BanTayVang.API.DTOs.Statistics
 {
-    /// <summary>
-    /// Dashboard overview statistics
-    /// </summary>
     public class DashboardDto
     {
         public int TotalUsers { get; set; }
@@ -26,9 +23,6 @@ namespace BanTayVang.API.DTOs.Statistics
         public string? Username { get; set; }
     }
 
-    /// <summary>
-    /// Exam statistics
-    /// </summary>
     public class ExamStatisticsDto
     {
         public int ExamCampaignId { get; set; }
@@ -53,9 +47,6 @@ namespace BanTayVang.API.DTOs.Statistics
         public double Percentage { get; set; }
     }
 
-    /// <summary>
-    /// User exam history
-    /// </summary>
     public class UserExamHistoryDto
     {
         public int ExamSubmissionId { get; set; }
@@ -70,9 +61,6 @@ namespace BanTayVang.API.DTOs.Statistics
         public int? WarningCount { get; set; }
     }
 
-    /// <summary>
-    /// Top performers
-    /// </summary>
     public class TopPerformerDto
     {
         public int UserId { get; set; }

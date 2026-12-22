@@ -36,9 +36,7 @@ namespace BanTayVang.API.Services.Interfaces
         public string? Username { get; set; }
         public int? ExamSubmissionId { get; set; }
         public string? ActionType { get; set; }
-        /// <summary>HTTP Method: GET, POST, PUT, DELETE</summary>
         public string? Method { get; set; }
-        /// <summary>API Path</summary>
         public string? Path { get; set; }
         public int? StatusCode { get; set; }
         public string? Description { get; set; }

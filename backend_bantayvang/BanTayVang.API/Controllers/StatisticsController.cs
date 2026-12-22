@@ -8,9 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Controllers
 {
-    /// <summary>
-    /// Statistics & Dashboard controller
-    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     [Authorize]
@@ -25,9 +22,6 @@ namespace BanTayVang.API.Controllers
             _context = context;
         }
 
-        /// <summary>
-        /// Tổng quan dashboard - toàn hệ thống cho Admin, thu hẹp về đúng khoa cho Quản lý khoa
-        /// </summary>
         [HttpGet("dashboard")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<DashboardDto>>> GetDashboard()
@@ -36,10 +30,6 @@ namespace BanTayVang.API.Controllers
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 departmentFilter = DepartmentAuthHelper.GetDepartmentClaim(User);
-                // Cùng quy ước fail-closed đã áp dụng cho Audit Log: Quản lý khoa thiếu claim
-                // department không được rơi vào nhánh "departmentFilter == null" (vốn nghĩa là
-                // "không giới hạn", chỉ dành cho Admin) - nếu không sẽ vô tình thấy số liệu toàn
-                // hệ thống thay vì bị chặn.
                 if (string.IsNullOrEmpty(departmentFilter)) return Forbid();
             }
 
@@ -47,9 +37,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Thống kê chi tiết của một kỳ thi
-        /// </summary>
         [HttpGet("exam-campaign/{examCampaignId}")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<ExamStatisticsDto>>> GetExamStatistics(int examCampaignId)
@@ -70,9 +57,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Lịch sử thi của user
-        /// </summary>
         [HttpGet("user/{userId}/history")]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<UserExamHistoryDto>>>> GetUserHistory(int userId)
@@ -90,9 +74,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Lịch sử thi của user hiện tại (đang đăng nhập)
-        /// </summary>
         [HttpGet("my-history")]
         public async Task<ActionResult<BaseResponseDto<List<UserExamHistoryDto>>>> GetMyHistory()
         {
@@ -102,9 +83,6 @@ namespace BanTayVang.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>
-        /// Top performers (xếp hạng theo điểm trung bình)
-        /// </summary>
         [HttpGet("top-performers")]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto<List<TopPerformerDto>>>> GetTopPerformers([FromQuery] int top = 10)

@@ -27,14 +27,12 @@ export const gradingApi = {
   getByKyThi: (examCampaignId: number) =>
     apiClient.get<ApiResponse<ExamResultDetailDto[]>>(`/grading/by-exam-campaign/${examCampaignId}`),
 
-  // ✨ MỚI: Công bố điểm cho từng thí sinh
   publishSingle: (examSubmissionId: number) =>
     apiClient.post<ApiResponse>(`/grading/publish-single/${examSubmissionId}`),
 
   unpublishSingle: (examSubmissionId: number) =>
     apiClient.post<ApiResponse>(`/grading/unpublish-single/${examSubmissionId}`),
 
-  // ✨ Danh sách bài thi còn câu tự luận chưa được chấm
   getPendingEssay: (isGraded?: boolean) =>
     apiClient.get<ApiResponse<PendingEssayDto[]>>(`/grading/pending-essay?isGraded=${isGraded ? 'true' : 'false'}`),
 
@@ -46,8 +44,6 @@ export const gradingApi = {
     return apiClient.get<ApiResponse<BulkEssayItem[]>>(`/grading/pending-essay-answers?${params.toString()}`)
   },
 
-  // ✨ AI Chấm tự động hàng loạt câu tự luận
-  // autoFinalize=true: điểm AI đưa ra được chốt luôn. false: chỉ lưu làm gợi ý, cần người chấm duyệt lại.
   aiGradeBatch: (submissionDetailIds: number[], autoFinalize: boolean = true) =>
     apiClient.post<ApiResponse>('/grading/ai-grade-batch', { submissionDetailIds, autoFinalize }),
 }

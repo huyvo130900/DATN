@@ -7,9 +7,6 @@ using BanTayVang.API.Services.Interfaces;
 
 namespace BanTayVang.API.Services.Impl
 {
-    /// <summary>
-    /// Category service implementation following SOLID principles
-    /// </summary>
     public class CategoryService : ICategoryService
     {
         private readonly IQuestionCategoryRepository _categoryRepository;

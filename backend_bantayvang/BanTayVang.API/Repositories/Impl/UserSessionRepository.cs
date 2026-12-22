@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Repositories.Impl
 {
-    /// <summary>
-    /// User session repository implementation
-    /// OWASP A09: Security Logging and Monitoring
-    /// </summary>
     public class UserSessionRepository : BaseRepository<UserSession>, IUserSessionRepository
     {
         public UserSessionRepository(BanTayVangDbContext context) : base(context)

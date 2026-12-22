@@ -18,10 +18,6 @@ interface PendingConfirm extends ConfirmOptions {
   resolve: (value: boolean) => void
 }
 
-/**
- * Thay cho window.confirm()/alert() thô rải rác khắp app (~16 file) - trả về Promise<boolean>
- * nên chỗ gọi gần như không đổi: `if (await confirm({ title: '...' })) { ... }`.
- */
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState<PendingConfirm | null>(null)
 

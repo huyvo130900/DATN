@@ -12,9 +12,6 @@ using Microsoft.Extensions.Logging;
 
 namespace BanTayVang.API.Services.Impl.Exams
 {
-    /// <summary>
-    /// Exam session service implementation following SOLID principles and OWASP security
-    /// </summary>
     public class ExamSessionService : IExamSessionService
     {
         private readonly IExamPaperRepository _examPaperRepository;
@@ -25,7 +22,7 @@ namespace BanTayVang.API.Services.Impl.Exams
         private readonly IMapper _mapper;
         private readonly BanTayVangDbContext _context;
         private readonly ILogger<ExamSessionService> _logger;
-        private readonly IExamMonitorNotifier _examMonitorNotifier; // [FIX] thiếu, cần để bắn NotifyExamStarted
+        private readonly IExamMonitorNotifier _examMonitorNotifier;
 
         public ExamSessionService(
             IExamPaperRepository examPaperRepository,
@@ -55,7 +52,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             {
                 _logger.LogInformation("Starting exam session for user {UserId} with exam code {ExamCode}, ExamCampaignId {ExamCampaignId}", userId, startDto.ExamPaperCode, startDto.ExamCampaignId);
 
-                // OWASP A03: Injection - Input validation
                 var validationResult = await _validationService.ValidateStartExamAsync(startDto, userId, cancellationToken);
                 if (!validationResult.IsValid)
                 {
@@ -70,15 +66,12 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // Resolve exam paper (ExamPaper)
-                // Rule: Thí sinh làm các đề khác nhau khi thi lại. Làm hết các đề mới lặp lại.
                 ExamPaper? examPaper = null;
                 if (startDto.ExamCampaignId.HasValue)
                 {
                     examPaper = await _examPaperRepository.ResolveExamForCandidateAsync(startDto.ExamCampaignId.Value, userId, cancellationToken);
                 }
 
-                // Fallback to ExamPaperCode if not resolved via ExamCampaignId
                 if (examPaper == null)
                 {
                     if (string.IsNullOrEmpty(startDto.ExamPaperCode))
@@ -121,7 +114,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // Check for existing IN-PROGRESS session (resume it)
                 var existingBaithi = await _examSubmissionRepository.GetActiveExamSessionAsync(userId, examPaper.Id);
 
                 ExamSubmission? examSubmission = null;
@@ -134,7 +126,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     }
                     else
                     {
-                        // Resume existing in-progress session
                         examSubmission = existingBaithi;
                         _logger.LogInformation("Resuming existing exam session {SessionId} for user {UserId}", examSubmission.Id, userId);
                     }
@@ -142,10 +133,8 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                 if (examSubmission == null)
                 {
-                    // Create new session
                     var examPaperWithQuestions = await _examPaperRepository.GetWithQuestionsAsync(examPaper.Id);
 
-                    // Lấy toàn bộ câu hỏi, loại trùng lặp theo QuestionId
                     var allQuestions = (examPaperWithQuestions?.ExamPaperQuestions ?? new List<ExamPaperQuestion>())
                         .Where(dc => dc.QuestionId.HasValue && dc.Question != null)
                         .GroupBy(dc => dc.QuestionId!.Value)
@@ -161,7 +150,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         };
                     }
 
-                    // Đọc giới hạn số câu từ ChecksumData (nếu có)
                     int questionLimit = allQuestions.Count;
                     if (!string.IsNullOrEmpty(examPaper.ChecksumData) && examPaper.ChecksumData.Contains("SO_CAU:"))
                     {
@@ -172,10 +160,9 @@ namespace BanTayVang.API.Services.Impl.Exams
                             if (soCauPart != null && int.TryParse(soCauPart.Replace("SO_CAU:", ""), out int soCauConfig))
                                 questionLimit = Math.Min(soCauConfig, allQuestions.Count);
                         }
-                        catch { /* ignore parse errors */ }
+                        catch { }
                     }
 
-                    // Shuffle một lần duy nhất, dùng GUID để không thể đoán seed
                     var random = new Random(Guid.NewGuid().GetHashCode());
                     var selectedQuestions = allQuestions
                         .OrderBy(_ => random.Next())
@@ -187,7 +174,7 @@ namespace BanTayVang.API.Services.Impl.Exams
                         UserId = userId,
                         ExamPaperId = examPaper.Id,
                         ExamPaperCode = examPaper.ExamPaperCode,
-                        ExamCampaignId = startDto.ExamCampaignId ?? examPaper.ExamCampaignId, // Link ExamCampaignId to the exam session
+                        ExamCampaignId = startDto.ExamCampaignId ?? examPaper.ExamCampaignId,
                         Status = "InProgress",
                         TotalQuestions = selectedQuestions.Count,
                         WarningCount = 0,
@@ -241,8 +228,6 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                     _logger.LogInformation("Created new exam session {SessionId} for user {UserId} with {Count} unique questions", examSubmission.Id, userId, selectedQuestions.Count);
 
-                    // [FIX] Thiếu tín hiệu này -> màn hình Giám thị không biết có thí sinh mới vào thi,
-                    // chỉ thấy khi F5 lại trang (mất ý nghĩa "thời gian thực").
                     if (examSubmission.ExamCampaignId.HasValue)
                     {
                         var startedUser = await _context.Users.FindAsync(new object?[] { userId }, cancellationToken);
@@ -258,7 +243,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                 result.DurationMinutes = examPaper.DurationMinutes;
                 result.StartTime = examPaper.StartTime;
 
-                // Calculate remaining time with security validation
                 result.RemainingTimeSeconds = CalculateRemainingTime(examPaper, examSubmission.StartTime, await GetExtraMinutesAsync(userId, examPaper.Id));
 
                 return new BaseResponseDto<ExamSubmissionDto>
@@ -291,7 +275,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             {
                 _logger.LogInformation("Getting exam questions for session {SessionId} and user {UserId}", examSubmissionId, userId);
 
-                // OWASP A01: Broken Access Control - Verify ownership
                 var examSubmission = await _examSubmissionRepository.GetByIdAsync(examSubmissionId);
                 if (examSubmission == null || examSubmission.UserId != userId)
                 {
@@ -327,19 +310,15 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                 var questions = new List<ExamQuestionDto>();
 
-                // Đọc danh sách câu hỏi từ SubmissionDetail đã được lưu lúc StartExam
-                // → thứ tự cố định, không shuffle lại, không bị trùng lặp
                 var savedChitiets = await _submissionDetailRepository.GetByBaiThiAsync(examSubmissionId);
 
-                // Distinct theo QuestionId để phòng trường hợp dữ liệu cũ có bản ghi trùng
                 var orderedChitiets = savedChitiets
                     .Where(c => c.QuestionId.HasValue)
                     .GroupBy(c => c.QuestionId!.Value)
-                    .Select(g => g.OrderBy(c => c.Id).First()) // lấy bản ghi cũ nhất
-                    .OrderBy(c => c.Id)                         // giữ thứ tự insert lúc Start
+                    .Select(g => g.OrderBy(c => c.Id).First())
+                    .OrderBy(c => c.Id)
                     .ToList();
 
-                // Nếu session cũ (chưa có placeholder), fallback về logic cũ nhưng dùng seed cố định
                 if (!orderedChitiets.Any())
                 {
                     var random = new Random(examSubmissionId);
@@ -353,7 +332,7 @@ namespace BanTayVang.API.Services.Impl.Exams
                             if (soCauPart != null && int.TryParse(soCauPart.Replace("SO_CAU:", ""), out int soCauConfig))
                                 questionLimit = soCauConfig;
                         }
-                        catch { /* ignore */ }
+                        catch { }
                     }
 
                     var allExamPaperQuestions = examPaper.ExamPaperQuestions
@@ -391,7 +370,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                 }
                 else
                 {
-                    // Nhóm chi tiết làm bài theo QuestionId để lấy toàn bộ đáp án đã chọn (hỗ trợ chọn nhiều)
                     var detailsByQuestion = savedChitiets
                         .Where(c => c.QuestionId.HasValue)
                         .GroupBy(c => c.QuestionId!.Value)
@@ -410,7 +388,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         if (!examPaperQuestionsMap.TryGetValue(qId, out var question) || question == null)
                             continue;
 
-                        // Lấy tất cả lựa chọn đã chọn cho câu hỏi này
                         var questionDetails = detailsByQuestion.ContainsKey(qId) 
                             ? detailsByQuestion[qId] 
                             : new List<SubmissionDetail> { ct };
@@ -420,7 +397,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                             .Select(c => c.SelectedOptionId!.Value)
                             .ToList();
 
-                        // Shuffle đáp án dùng seed cố định theo session + câu hỏi
                         var choiceRandom = new Random(examSubmissionId * 1000 + question.Id);
                         bool isEssay = question.QuestionOptions.Count < 2;
                         var shuffledChoices = isEssay ? new List<ExamChoiceDto>() : question.QuestionOptions
@@ -482,7 +458,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             {
                 _logger.LogInformation("Getting exam progress for session {SessionId} and user {UserId}", examSubmissionId, userId);
 
-                // OWASP A01: Broken Access Control - Verify ownership
                 var examSubmission = await _examSubmissionRepository.GetWithDetailsAsync(examSubmissionId);
                 if (examSubmission == null || examSubmission.UserId != userId)
                 {
@@ -502,7 +477,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                 result.DurationMinutes = examSubmission.ExamPaper?.DurationMinutes;
                 result.StartTime = examSubmission.ExamPaper?.StartTime;
 
-                // Calculate remaining time
                 result.RemainingTimeSeconds = CalculateRemainingTime(examSubmission.ExamPaper, examSubmission.StartTime, await GetExtraMinutesAsync(userId, examSubmission.ExamPaperId));
 
                 return new BaseResponseDto<ExamSubmissionDto>
@@ -531,9 +505,6 @@ namespace BanTayVang.API.Services.Impl.Exams
 
         #region Private Helper Methods
 
-        /// <summary>
-        /// Calculate remaining exam time with security validation
-        /// </summary>
         private int CalculateRemainingTime(ExamPaper? examPaper, DateTime? sessionStartTime, int extraMinutes = 0)
         {
             if (examPaper?.DurationMinutes == null || sessionStartTime == null)
@@ -557,13 +528,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                 .FirstOrDefaultAsync();
         }
 
-        /// <summary>
-        /// OWASP A03 - Injection: lọc nội dung HTML người dùng nhập để chặn XSS.
-        /// Đối sánh KHÔNG phân biệt hoa thường, nên các biến thể như &lt;SCRIPT&gt; hay OnError=
-        /// đều bị chặn. Dùng chung cách làm với QuestionService.cs cho nhất quán.
-        /// Lưu ý: đây là bộ lọc theo danh sách cấm, chưa phải bộ làm sạch HTML đầy đủ;
-        /// hướng phát triển là thay bằng thư viện lọc theo danh sách cho phép (HtmlSanitizer).
-        /// </summary>
         private static readonly System.Text.RegularExpressions.Regex DangerousTagPattern = new(
             @"<\s*(script|iframe|object|embed|svg|link|meta|style)\b[^>]*>",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);

@@ -7,10 +7,6 @@ using System.Text.RegularExpressions;
 
 namespace BanTayVang.API.Services.Impl.Validation
 {
-    /// <summary>
-    /// Exam validation service implementing OWASP security standards
-    /// Follows SRP - focused on validation only
-    /// </summary>
     public class ExamValidationService : IExamValidationService
     {
         private readonly IExamPaperRepository _examPaperRepository;
@@ -19,7 +15,6 @@ namespace BanTayVang.API.Services.Impl.Validation
         private readonly BanTayVangDbContext _context;
         private readonly ILogger<ExamValidationService> _logger;
 
-        // OWASP: Define security patterns
         private static readonly Regex SafeTextPattern = new(@"^[^<>""'%;()&+]*$", RegexOptions.Compiled);
         private static readonly Regex ExamCodePattern = new(@"^[a-zA-Z0-9_-]+$", RegexOptions.Compiled);
         private static readonly Regex SqlInjectionPattern = new(
@@ -50,7 +45,6 @@ namespace BanTayVang.API.Services.Impl.Validation
 
             try
             {
-                // OWASP A03: Injection Prevention
                 if (ContainsSqlInjection(createDto.ExamPaperCode) || ContainsSqlInjection(createDto.ExamPaperName))
                 {
                     errors.Add("Input contains potentially malicious content");
@@ -58,7 +52,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     return ValidationResultDto.Failure(errors, "SECURITY_VIOLATION");
                 }
 
-                // OWASP A03: XSS Prevention
                 if (!string.IsNullOrEmpty(createDto.ExamPaperName) && !SafeTextPattern.IsMatch(createDto.ExamPaperName))
                 {
                     errors.Add("Exam name contains invalid characters that could pose security risks");
@@ -69,14 +62,12 @@ namespace BanTayVang.API.Services.Impl.Validation
                     errors.Add("Exam code format is invalid");
                 }
 
-                // Business validation
                 var existingExam = await _examPaperRepository.GetByMaDeThiAsync(createDto.ExamPaperCode);
                 if (existingExam != null)
                 {
                     errors.Add("Exam code already exists");
                 }
 
-                // OWASP A04: Insecure Design - Validate reasonable limits
                 if (createDto.DurationMinutes.HasValue && createDto.DurationMinutes.Value > 1008000)
                 {
                     errors.Add("Exam duration exceeds maximum allowed time");
@@ -87,7 +78,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     errors.Add("Too many questions (maximum 200 allowed)");
                 }
 
-                // Validate question IDs exist and are accessible
                 if (createDto.QuestionIds.Any())
                 {
                     var validQuestionIds = await _questionRepository.GetValidQuestionIdsAsync(createDto.QuestionIds);
@@ -126,14 +116,12 @@ namespace BanTayVang.API.Services.Impl.Validation
 
             try
             {
-                // OWASP A01: Broken Access Control - Validate user permissions
                 if (userId <= 0)
                 {
                     errors.Add("Invalid user ID");
                     return ValidationResultDto.Failure(errors, "INVALID_USER");
                 }
 
-                // Resolve exam paper (ExamPaper)
                 ExamPaper? exam = null;
                 if (startDto.ExamCampaignId.HasValue)
                 {
@@ -141,7 +129,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                 }
                 else
                 {
-                    // OWASP A03: Injection Prevention
                     if (ContainsSqlInjection(startDto.ExamPaperCode))
                     {
                         errors.Add("Exam code contains invalid characters");
@@ -149,7 +136,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                         return ValidationResultDto.Failure(errors, "SECURITY_VIOLATION");
                     }
 
-                    // Validate exam exists
                     exam = await _examPaperRepository.GetByMaDeThiAsync(startDto.ExamPaperCode);
                 }
 
@@ -159,8 +145,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     return ValidationResultDto.Failure(errors, "EXAM_NOT_FOUND");
                 }
 
-                // FIX 1: Bỏ check cứng Status == "Active"
-                // Chỉ block nếu đề bị đóng/hủy rõ ràng
                 var closedStatuses = new[] { "Closed", "DaDong", "Inactive", "Cancelled" };
                 if (closedStatuses.Contains(exam.Status, StringComparer.OrdinalIgnoreCase))
                 {
@@ -170,8 +154,6 @@ namespace BanTayVang.API.Services.Impl.Validation
 
                 var nowUtcForStartCheck = DateTime.UtcNow;
 
-                // Kỳ thi luyện tập (IsPracticeMode) tồn tại vĩnh viễn - cần biết cờ này TRƯỚC khi
-                // kiểm tra StartTime, để bỏ qua luôn cả gate "chưa đến giờ thi" bên dưới.
                 var campaignIdForStatusCheck = startDto.ExamCampaignId ?? exam.ExamCampaignId;
                 var campaignInfo = campaignIdForStatusCheck.HasValue
                     ? await _context.ExamCampaigns
@@ -222,11 +204,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                                 .Where(kd => kd.ExamCampaignId == campaignIdForStatusCheck.Value)
                                 .Select(kd => kd.Department!.DepartmentName)
                                 .ToListAsync(cancellationToken);
-                            // Case/whitespace-insensitive match: User.Department is a free-text field
-                            // (UserManagementService.cs sets it straight from the admin edit-user form,
-                            // not validated against the Departments table), so an exact match here would
-                            // false-lock legitimate students out of their own department's exam over a
-                            // harmless casing/whitespace difference.
                             var callerDeptNormalized = callerRole.Department?.Trim();
                             if (campaignDeptNames.Count > 0 &&
                                 (string.IsNullOrEmpty(callerDeptNormalized) ||
@@ -239,8 +216,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     }
                 }
 
-                // Check if user already completed this exam / ExamCampaign
-                // Allow retakes if still within duration of ExamCampaign (or ExamPaper if standalone)
                 var studentSessions = await _examSubmissionRepository.GetByTaiKhoanAsync(userId);
                 bool withinDuration = false;
 
@@ -267,8 +242,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     }
                 }
 
-                // Kỳ thi luyện tập cho phép làm lại không giới hạn số lần, bất kể thời gian - bỏ
-                // qua hẳn khối kiểm tra "đã hết hạn/đã nộp bài, không được thi lại" bên dưới.
                 if (!withinDuration && !isPracticeMode)
                 {
                     if (startDto.ExamCampaignId.HasValue)
@@ -291,12 +264,10 @@ namespace BanTayVang.API.Services.Impl.Validation
                     }
                 }
 
-                // Check if user has an active session for this exam (concurrency check)
                 var existingSession = await _examSubmissionRepository.GetActiveExamSessionAsync(userId, exam.Id);
 
-                // OWASP A04: Validate concurrent session limits
                 var activeSessions = await _examSubmissionRepository.GetActiveSessionsCountAsync(userId);
-                if (activeSessions >= 3) // Max 3 concurrent exams
+                if (activeSessions >= 3)
                 {
                     errors.Add("Too many active exam sessions");
                     return ValidationResultDto.Failure(errors, "TOO_MANY_SESSIONS");
@@ -315,13 +286,11 @@ namespace BanTayVang.API.Services.Impl.Validation
         {
             try
             {
-                // OWASP A01: Broken Access Control - Implement proper authorization
                 if (userId <= 0)
                 {
                     return ValidationResultDto.Failure("Invalid user", "INVALID_USER");
                 }
 
-                // For CREATE operations, no examId check needed
                 if (operation.ToUpper() == "CREATE")
                 {
                     return ValidationResultDto.Success();
@@ -339,24 +308,20 @@ namespace BanTayVang.API.Services.Impl.Validation
                     return ValidationResultDto.Failure("User not found", "USER_NOT_FOUND");
                 }
 
-                // Basic permission check (should be enhanced with role-based access)
                 switch (operation.ToUpper())
                 {
                     case "UPDATE":
                     case "DELETE":
-                        // Admin can modify any exam
                         if (user.RoleId == 1)
                         {
                             break;
                         }
 
-                        // DeptManager (RoleId == 5) can modify exams of their department
                         if (user.RoleId == 5 && !string.IsNullOrEmpty(user.Department) && exam.Department == user.Department)
                         {
                             break;
                         }
 
-                        // Creator can modify their own exam
                         if (exam.CreatedBy == userId)
                         {
                             break;
@@ -367,7 +332,6 @@ namespace BanTayVang.API.Services.Impl.Validation
 
                     case "VIEW":
                     case "TAKE":
-                        // All authenticated users can view/take active exams
                         if (exam.Status != "Active" && operation == "TAKE")
                         {
                             return ValidationResultDto.Failure("Exam is not available for taking", "EXAM_INACTIVE");
@@ -387,9 +351,6 @@ namespace BanTayVang.API.Services.Impl.Validation
             }
         }
 
-        /// <summary>
-        /// OWASP A03: Injection Prevention - Check for SQL injection patterns
-        /// </summary>
         private static bool ContainsSqlInjection(string input)
         {
             if (string.IsNullOrEmpty(input))

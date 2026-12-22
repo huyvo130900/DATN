@@ -75,7 +75,6 @@ namespace BanTayVang.API.Repositories.Impl
                         .ThenInclude(d => d.ExamCampaign)
                 .Where(c => c.IsDeleted != true);
 
-            // Apply filters
             if (filter.QuestionCategoryId.HasValue)
                 query = query.Where(c => c.QuestionCategoryId == filter.QuestionCategoryId);
                 
@@ -214,8 +213,6 @@ namespace BanTayVang.API.Repositories.Impl
                 .Select(c => new { c.Id, c.Content })
                 .ToListAsync();
 
-            // Chuẩn hoá trong bộ nhớ đúng như các nơi gọi đang làm (Trim().ToLower()).
-            // Trùng nội dung thì giữ Id nhỏ nhất, khớp hành vi FirstOrDefault của bản cũ.
             var index = new Dictionary<string, int>();
             foreach (var r in rows.OrderBy(r => r.Id))
             {
@@ -270,10 +267,6 @@ namespace BanTayVang.API.Repositories.Impl
             return entity;
         }
 
-        /// <summary>
-        /// Chèn cả lô trong 1 lần SaveChanges (EF tự cascade QuestionOptions theo navigation).
-        /// Áp đúng CreatedAt/IsDeleted như AddAsync ở trên để hành vi không lệch.
-        /// </summary>
         public async Task<IReadOnlyList<Question>> AddRangeAsync(IEnumerable<Question> entities)
         {
             var list = entities as IList<Question> ?? entities.ToList();

@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BanTayVang.API.Repositories.Impl
 {
-    /// <summary>
-    /// User account repository implementation
-    /// OWASP A01: Broken Access Control prevention
-    /// </summary>
     public class UserRepository : BaseRepository<User>, IUserRepository
     {
         public UserRepository(BanTayVangDbContext context) : base(context)
@@ -32,7 +28,6 @@ namespace BanTayVang.API.Repositories.Impl
                 .ToListAsync();
         }
 
-        /// <summary>Override to include ManagedDepartment navigation for DeptManager display</summary>
         public override async Task<IEnumerable<User>> GetAllAsync()
         {
             return await _dbSet
@@ -40,7 +35,6 @@ namespace BanTayVang.API.Repositories.Impl
                 .ToListAsync();
         }
 
-        /// <summary>Override GetByIdAsync to include ManagedDepartment so DeptManagerDeptName is available in AuthService</summary>
         public override async Task<User?> GetByIdAsync(int id)
         {
             return await _dbSet
