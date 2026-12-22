@@ -72,10 +72,6 @@ namespace BanTayVang.API.Controllers
                         return Forbid();
                     }
 
-                    // BUG FIX: kỳ thi luyện tập (IsPracticeMode) tồn tại để thí sinh tự học lại
-                    // câu sai ngay sau khi làm - nhưng trước đây vẫn bị chặn bởi cổng "công bố
-                    // điểm" giống hệt thi chính thức, nghĩa là điểm/đáp án đúng không bao giờ
-                    // hiện cho tới khi quản lý khoa bấm công bố, làm mất hẳn mục đích tự học.
                     var isPracticeExam = await _db.ExamSubmissions
                         .Where(s => s.Id == examSubmissionId)
                         .Select(s => s.ExamCampaign != null && s.ExamCampaign.IsPracticeMode)
@@ -318,12 +314,6 @@ namespace BanTayVang.API.Controllers
                     UserId = c.ExamSubmission!.UserId,
                     FullName = c.ExamSubmission.User!.FullName,
                     EmployeeCode = c.ExamSubmission.User.EmployeeCode,
-                    // BUG FIX (confirmed live): a student who retakes an exam gets a brand new
-                    // ExamSubmissionId per attempt, but nothing here told the grader WHICH attempt
-                    // an essay answer belonged to - two cards for the same student (one per
-                    // attempt) looked identical apart from the answer text itself. A grader
-                    // reviewing the wrong one (e.g. an old blank/failed attempt) instead of the
-                    // latest one wouldn't notice. SubmitTime lets the UI show that.
                     SubmitTime = c.ExamSubmission.SubmitTime,
                     QuestionContent = c.Question!.Content,
                     EssayAnswer = c.EssayAnswer,
@@ -420,11 +410,6 @@ namespace BanTayVang.API.Controllers
                 .Where(c => dto.SubmissionDetailIds.Contains(c.Id) && c.ScoreObtained == null)
                 .AsQueryable();
 
-            // BUG FIX: unlike every other grading endpoint (ManualGrade, GetResultsByExam, ...),
-            // this one queued AI grading for whatever submissionDetailIds were posted with no
-            // department check at all - confirmed live: a DeptManager for "Công xa" could queue
-            // AI grading for a "Khoa Ngoại" student's answer. Apply the same 3-way ownership
-            // filter used everywhere else so a DeptManager can only queue their own department's.
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
@@ -708,10 +693,6 @@ namespace BanTayVang.API.Controllers
                 ws.Cell(row, 10).Value = duration;
                 ws.Cell(row, 11).Value = b.CorrectAnswers ?? 0;
                 ws.Cell(row, 12).Value = b.TotalQuestions ?? 0;
-                // BUG FIX: cột 13 có tiêu đề "Tong Diem" nhưng ghi CorrectAnswers - lặp lại
-                // đúng cột 11 và bỏ qua TotalScore. Bản xuất song sinh ExportExamResults (cùng
-                // bộ tiêu đề) ghi đúng r.TotalScore. Sai cả 2 hướng: bài 1/1 câu in ra 1 thay
-                // vì 10.0, bài 6/20 câu in ra 6 thay vì 3.0.
                 ws.Cell(row, 13).Value = b.TotalScore ?? 0;
                 ws.Cell(row, 14).Value = b.Status ?? "";
                 ws.Cell(row, 15).Value = x.Item.AttemptNumber;
@@ -826,12 +807,6 @@ namespace BanTayVang.API.Controllers
             if (examSubmission == null)
                 return NotFound(new BaseResponseDto { Success = false, Message = "Không tìm thấy bài thi" });
 
-            // BUG FIX: unlike ToggleExamVisibility and AutoPublishExpiredExamsJob (both of which
-            // filter their "any ungraded essay" query to Status=="Completed" submissions only),
-            // this endpoint never checked the submission's own Status at all. Calling it on an
-            // InProgress submission with a pure-MCQ exam (no essay rows to match the query below)
-            // would mark a not-yet-finished attempt as published while TotalScore/CorrectAnswers
-            // are still null.
             if (examSubmission.Status != "Completed")
             {
                 return BadRequest(new BaseResponseDto { Success = false, Message = "Chỉ có thể công bố điểm cho bài thi đã nộp" });

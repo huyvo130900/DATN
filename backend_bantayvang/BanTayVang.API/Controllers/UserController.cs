@@ -49,11 +49,6 @@ namespace BanTayVang.API.Controllers
             if (!result.Success)
                 return NotFound(result);
 
-            // BUG FIX: every other per-user action here (Update/Activate/Deactivate/ResetPassword)
-            // restricts a DeptManager to users in their own department via CanAccessDepartment,
-            // but this plain "view user" endpoint had no such check - confirmed live: a DeptManager
-            // could fetch the full profile (employee code, phone, email, role) of ANY user id,
-            // including other departments' staff and Admin accounts, just by iterating ids.
             if (DepartmentAuthHelper.IsDeptManager(User) && result.Data != null &&
                 !DepartmentAuthHelper.CanAccessDepartment(User, result.Data.Department))
             {
@@ -209,11 +204,6 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto>> BulkDeleteUsers([FromBody] List<int> ids)
         {
-            // BUG FIX (IDOR, confirmed live): this endpoint is ManagementOnly (Admin + DeptManager)
-            // but the service applied zero department scoping - a DeptManager could pass any user
-            // ids at all and soft-delete/disable them, including accounts from other departments.
-            // Every sibling per-user action (Update/Activate/Deactivate/ResetPassword/GetUser)
-            // restricts DeptManager to their own department; this bulk variant must too.
             string? restrictToDepartment = null;
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
@@ -222,9 +212,6 @@ namespace BanTayVang.API.Controllers
                     return Forbid();
             }
 
-            // BUG FIX: unlike BulkHardDeleteUsers/DeleteUser/HardDeleteUser, this had no
-            // self-delete guard - confirmed live (accidentally, during testing) that a caller
-            // could disable their own account by including their own id in the list.
             var currentUserId = DepartmentAuthHelper.GetUserId(User);
             if (currentUserId.HasValue && ids.Contains(currentUserId.Value))
             {

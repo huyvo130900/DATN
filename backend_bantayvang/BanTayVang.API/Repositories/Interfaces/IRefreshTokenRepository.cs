@@ -16,13 +16,6 @@ namespace BanTayVang.API.Repositories.Interfaces
         Task<RefreshToken?> GetByTokenAsync(string token);
 
         /// <summary>
-        /// Get all active refresh tokens for a user
-        /// </summary>
-        /// <param name="userId">User ID</param>
-        /// <returns>List of active refresh tokens</returns>
-        Task<List<RefreshToken>> GetActiveTokensByUserIdAsync(int userId);
-
-        /// <summary>
         /// Revoke all refresh tokens for a user
         /// </summary>
         /// <param name="userId">User ID</param>
@@ -35,19 +28,5 @@ namespace BanTayVang.API.Repositories.Interfaces
         /// <param name="token">Token value</param>
         /// <returns>True if revoked successfully</returns>
         Task<bool> RevokeTokenAsync(string token);
-
-        /// <summary>
-        /// Clean up expired tokens
-        /// </summary>
-        /// <returns>Number of tokens cleaned up</returns>
-        Task<int> CleanupExpiredTokensAsync();
-
-        /// <summary>
-        /// Get refresh tokens by IP address for security monitoring
-        /// </summary>
-        /// <param name="ipAddress">IP address</param>
-        /// <param name="hours">Hours to look back</param>
-        /// <returns>List of refresh tokens</returns>
-        Task<List<RefreshToken>> GetTokensByIpAddressAsync(string ipAddress, int hours = 24);
     }
 }

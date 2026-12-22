@@ -20,15 +20,6 @@ namespace BanTayVang.API.Controllers
             _examCampaignService = examCampaignService;
         }
 
-        // BUG FIX (critical, confirmed live): this was ManagementOnly, but exam-waiting-page.tsx -
-        // the ONLY entry point student/ThiSinhNgoai roles land on after login (see
-        // ProtectedRoute's getDefaultRedirect and the /exam-waiting route) - calls exactly this
-        // endpoint to list campaigns to take. A real student account got a flat 403 here, meaning
-        // they could never see any exam to start. ExamCampaignService.GetAllAsync already has
-        // department-scoped filtering built in for RoleId==3 specifically for this purpose - it was
-        // simply unreachable because the controller blocked non-management callers before that
-        // code could ever run. Falls back to the class-level [RequireAuth] (any authenticated
-        // user); the service method does the actual per-role scoping.
         [HttpGet]
         public async Task<ActionResult<BaseResponseDto<List<ExamCampaignDto>>>> GetAll([FromQuery] string? status = null)
         {

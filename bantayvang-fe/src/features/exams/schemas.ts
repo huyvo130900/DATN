@@ -26,19 +26,4 @@ export const createExamSchema = z.object({
   ),
 })
 
-export const assignUsersSchema = z.object({
-  examId: z.number(),
-  userIds: z.array(z.number()).min(1, 'Phải chọn ít nhất 1 thí sinh'),
-  customStartTime: z.string().optional(),
-  note: z.string().optional(),
-})
-
-export const extendTimeSchema = z.object({
-  examSubmissionId: z.number(),
-  additionalMinutes: z.number().min(1, 'Tối thiểu 1 phút').max(120, 'Tối đa 120 phút'),
-  reason: z.string().optional(),
-})
-
 export type CreateExamFormData = z.infer<typeof createExamSchema>
-export type AssignUsersFormData = z.infer<typeof assignUsersSchema>
-export type ExtendTimeFormData = z.infer<typeof extendTimeSchema>

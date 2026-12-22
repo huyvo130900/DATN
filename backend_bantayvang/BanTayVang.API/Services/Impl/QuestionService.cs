@@ -178,11 +178,6 @@ namespace BanTayVang.API.Services.Impl
                 if (loaiId > 0)
                 {
                     var loai = await _categoryRepository.GetByIdAsync(loaiId);
-                    // BUG FIX: previously only matched CategoryName containing "tự luận"/"tu luan",
-                    // which missed the common abbreviated code "TL" used in seed/real data.
-                    // Use the centralized EssayQuestionHelper (same list the frontend already
-                    // relies on for MC/essay detection) so "TL" and other recognised essay
-                    // codes correctly skip the "at least 2 choices" requirement.
                     if (loai != null && EssayQuestionHelper.IsEssayCategory(loai.CategoryName))
                     {
                         requiresChoices = false;
@@ -224,14 +219,6 @@ namespace BanTayVang.API.Services.Impl
                         CreatedAt = DateTime.UtcNow.AddHours(7),
                         IsDeleted = false,
                         Department = createDto.Department,
-                        // BUG FIX: the question-bank UI stores the Tự luận "Đáp án chuẩn" text as
-                        // Options[0].Content (see question-form-dialog.tsx), but the grading screens
-                        // (bulk-essay-grading-page.tsx, result-detail-dialog.tsx) only ever read
-                        // Question.SuggestedAnswer to display the model answer to the grader.
-                        // Excel/Word import already sets SuggestedAnswer directly, but this
-                        // create path never mirrored it, so a Tự luận question created from the
-                        // question bank silently had NO visible "Đáp án chuẩn" during grading,
-                        // even though the save itself succeeded.
                         SuggestedAnswer = !requiresChoices
                             ? (createDto.Options?.FirstOrDefault()?.Content ?? createDto.SuggestedAnswer)
                             : createDto.SuggestedAnswer
@@ -239,19 +226,6 @@ namespace BanTayVang.API.Services.Impl
 
                     var savedQuestion = await _questionRepository.AddAsync(question);
 
-                    // BUG FIX (confirmed live, corrupted 2 real questions in production data):
-                    // the question-bank UI always submits Options[0].Content as the carrier for a
-                    // Tự luận question's "Đáp án chuẩn" (see the SuggestedAnswer assignment above
-                    // and question-form-dialog.tsx, which binds that textarea directly to
-                    // `options.0.content`) - react-hook-form materializes that path into a real
-                    // array entry the moment the field is touched, even when left blank. This loop
-                    // used to persist THAT entry as a genuine QuestionOption (IsCorrect=true) for
-                    // every essay question created through the UI, silently turning a 0-option
-                    // essay question into a fake 1-option "multiple choice" answer key the instant
-                    // anyone typed a reference answer. Only persist real choices when the question
-                    // actually requires them (i.e. is not essay).
-                    // PERF: chèn cả lô đáp án trong 1 lần SaveChanges thay vì AddAsync từng dòng
-                    // (AddAsync commit ngay mỗi dòng - xem BaseRepository).
                     if (requiresChoices && createDto.Options != null)
                     {
                         await _questionOptionRepository.AddRangeAsync(createDto.Options.Select(choiceDto => new QuestionOption
@@ -343,9 +317,6 @@ namespace BanTayVang.API.Services.Impl
                 }
 
                 var newCategoryId = updateDto.QuestionCategoryId ?? existingQuestion.QuestionCategoryId ?? 1;
-                // BUG FIX: look up the (possibly changed) category so we know whether this
-                // is a Tự luận question - needed below to mirror the "Đáp án chuẩn" text
-                // into SuggestedAnswer, the same way CreateQuestionAsync now does.
                 bool isEssayCategory = false;
                 if (newCategoryId > 0)
                 {
@@ -353,15 +324,6 @@ namespace BanTayVang.API.Services.Impl
                     isEssayCategory = loai != null && EssayQuestionHelper.IsEssayCategory(loai.CategoryName);
                 }
 
-                // BUG FIX: CreateQuestionAsync has always required >=2 options for a non-essay
-                // category, but this method never had the equivalent check - changing an existing
-                // question's category away from essay without also submitting a fresh Options list
-                // (e.g. a direct API call, bypassing the question-bank UI form which auto-fills 4
-                // blank options whenever it detects the category flip) would silently leave a
-                // "Trắc nghiệm"-categorized question with 0 options. Every scoring code path
-                // (EssayQuestionHelper.IsEssay) treats a 0-option question as an essay regardless
-                // of its category, so such a question would never appear in the essay-grading queue
-                // (which matches by category name only) and would score 0 forever with no way to fix it.
                 if (!isEssayCategory)
                 {
                     var resultingOptionCount = (updateDto.Options != null && updateDto.Options.Any())
@@ -389,15 +351,6 @@ namespace BanTayVang.API.Services.Impl
                     existingQuestion.Department = updateDto.Department;
                     existingQuestion.UpdatedBy = updatedBy;
                     existingQuestion.UpdatedAt = DateTime.UtcNow.AddHours(7);
-                    // BUG FIX: see matching comment in CreateQuestionAsync - the question-bank UI
-                    // saves the Tự luận "Đáp án chuẩn" into Options[0].Content, but grading only
-                    // reads SuggestedAnswer, which this method never updated. This is the concrete
-                    // bug behind "sửa câu hỏi tự luận xong nhưng không thấy đáp án khi chấm bài":
-                    // the PUT succeeded every time, but the answer never reached the field grading
-                    // actually reads.
-                    // Guard against blanking out a good SuggestedAnswer (e.g. one set by Excel/Word
-                    // import, where Options is empty) when the UI form round-trips an empty
-                    // Options[0].Content - only overwrite when a non-empty value is actually supplied.
                     var essayAnswerFromOptions = updateDto.Options?.FirstOrDefault()?.Content;
                     var newSuggestedAnswer = !string.IsNullOrWhiteSpace(essayAnswerFromOptions)
                         ? essayAnswerFromOptions
@@ -408,16 +361,6 @@ namespace BanTayVang.API.Services.Impl
 
                     await _questionRepository.UpdateAsync(existingQuestion);
 
-                    // BUG FIX (confirmed live, corrupted 2 real questions in production data -
-                    // #83 and #85): same root cause as CreateQuestionAsync above - the UI always
-                    // submits Options[0].Content as the carrier for a Tự luận question's "Đáp án
-                    // chuẩn", and this used to persist THAT as a real QuestionOption whenever the
-                    // list was non-empty (which it always is for essay, even with blank content -
-                    // react-hook-form materializes `options.0.content` into a real array entry the
-                    // moment that field exists on the form). Result: opening any essay question's
-                    // edit dialog and saving silently created a fake 1-option "trắc nghiệm" answer
-                    // key for it. Essay questions must never have real options - always clear
-                    // (never insert) instead of following the submitted list.
                     if (isEssayCategory)
                     {
                         await _questionOptionRepository.DeleteByQuestionIdAsync(updateDto.Id);
@@ -427,7 +370,6 @@ namespace BanTayVang.API.Services.Impl
                         // Remove existing choices
                         await _questionOptionRepository.DeleteByQuestionIdAsync(updateDto.Id);
 
-                        // Add new choices - PERF: 1 lần SaveChanges cho cả lô
                         await _questionOptionRepository.AddRangeAsync(updateDto.Options.Select(choiceDto => new QuestionOption
                         {
                             QuestionId = updateDto.Id,
@@ -706,12 +648,6 @@ namespace BanTayVang.API.Services.Impl
                         using var transaction = await _questionRepository.BeginTransactionAsync();
                         try
                         {
-                            // PERF: trước đây mỗi câu hỏi tốn 1 AddAsync (tức 1 SaveChanges +
-                            // 1 transaction riêng) CỘNG 1 GetWithChoicesAsync - mà hàm đó còn kéo
-                            // theo cả chuỗi ExamPaperQuestions -> ExamPaper -> ExamCampaign, thứ mà
-                            // câu vừa chèn chắc chắn chưa có. Import 500 câu = 500 lần ghi + 500
-                            // SELECT nặng. Giờ: chuẩn hoá nội dung trong bộ nhớ, chèn cả lô 1 lần
-                            // (EF tự cascade QuestionOptions theo navigation), rồi nạp lại 1 truy vấn.
                             foreach (var entity in parsedEntities)
                             {
                                 entity.QuestionCategoryId = questionCategoryId;
@@ -745,10 +681,6 @@ namespace BanTayVang.API.Services.Impl
                         {
                             await transaction.RollbackAsync();
                             errors.Add($"Lỗi lưu cơ sở dữ liệu: {dbEx.Message}");
-                            // BUG FIX: the transaction was rolled back, so NONE of the rows added to
-                            // importedQuestions during the loop above actually exist in the DB anymore.
-                            // Without this, the code below would see a non-empty importedQuestions list
-                            // and report a false "Import thành công" even though 0 rows were saved.
                             importedQuestions.Clear();
                         }
                     }
@@ -938,12 +870,6 @@ namespace BanTayVang.API.Services.Impl
         /// <summary>
         /// OWASP A03: Injection - Sanitize HTML content to prevent XSS
         /// </summary>
-        // BUG FIX: the previous version used plain, CASE-SENSITIVE string.Replace() calls
-        // (e.g. "<script", "onerror=") which <SCRIPT, OnError=, JavaScript: etc. all bypassed
-        // completely. This is still not a full HTML sanitizer (a real allowlist-based library
-        // like HtmlSanitizer/Ganss.Xss should replace this long-term - see original comment),
-        // but it closes the trivial case-bypass and blocks more of the common XSS vectors
-        // (iframe/object/embed tags, event-handler attributes, javascript:/vbscript:/data: URIs).
         private static readonly Regex DangerousTagPattern = new(
             @"<\s*(script|iframe|object|embed|svg|link|meta|style)\b[^>]*>",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -999,12 +925,6 @@ namespace BanTayVang.API.Services.Impl
                 if (errors.Count > 0)
                     return new BaseResponseDto<List<QuestionDto>> { Success = false, Message = $"File Word có {errors.Count} lỗi. Không thể thêm câu hỏi vào ngân hàng. Vui lòng sửa lại file.\nChi tiết: {string.Join("; ", errors)}" };
 
-                // BUG FIX: a document whose paragraphs don't match the "Câu N:" heading pattern at
-                // all (wrong heading style, wrong numbering format, scanned/image-only content...)
-                // parses to an empty question list with zero errors too - this used to fall through
-                // to the save loop below (a no-op on an empty list) and return Success=true with
-                // "Import thành công 0/0 câu hỏi từ Word.", which reads as a completed import to an
-                // admin instead of a parsing failure they need to fix their document for.
                 if (questions.Count == 0)
                     return new BaseResponseDto<List<QuestionDto>> { Success = false, Message = "Không tìm thấy câu hỏi nào trong file Word. Kiểm tra lại định dạng tiêu đề câu hỏi (vd: \"Câu 1:\")." };
 
@@ -1015,13 +935,6 @@ namespace BanTayVang.API.Services.Impl
                 {
                     foreach (var q in questions)
                     {
-                        // BUG FIX: the Excel import path (and CreateQuestionAsync/UpdateQuestionAsync)
-                        // all sanitize Content/QuestionOptions[].Content through SanitizeHtmlContent
-                        // before saving; this Word import path saved the parsed .docx text as-is.
-                        // No current frontend renders question content as raw HTML (React escapes
-                        // it), so this isn't exploitable through today's UI, but it was a real drift
-                        // from the sanitization every other question-creation path already has -
-                        // closing it here so Word-imported content gets the same treatment.
                         q.Content = SanitizeHtmlContent(q.Content);
                         if (q.QuestionOptions != null)
                         {

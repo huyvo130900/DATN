@@ -177,9 +177,6 @@ namespace BanTayVang.API.Services.Impl
                         Type = createDto.Type ?? "Info",
                         RelatedUrl = createDto.RelatedUrl,
                         IsRead = false,
-                        // BUG FIX (ục 44): dùng đúng quy ước giờ VN giả như các entity khác (Frontend hiển thị trực tiếp
-                        // không convert timezone - xác nhận qua formatDate() trong utils.ts).
-                        // UTC thật trước đây làm thông báo hiển thị lệch ~7 tiệng so với thời gian thực.
                         CreatedAt = DateTime.UtcNow.AddHours(7)
                     };
                     _context.Notifications.Add(notification);
@@ -239,27 +236,6 @@ namespace BanTayVang.API.Services.Impl
             }
         }
 
-        public async Task<BaseResponseDto> BroadcastAsync(string title, string message, string type = "Info")
-        {
-            try
-            {
-                var admin = await _context.Users.FirstOrDefaultAsync(u => u.RoleId == 1) ?? new User { Id = 1 };
-                var dto = new CreateNotificationDto
-                {
-                    Title = title,
-                    Message = message,
-                    Type = type
-                };
-                var result = await CreateNotificationAsync(dto, admin.Id);
-                return new BaseResponseDto { Success = result.Success, Message = result.Message };
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error broadcasting");
-                return new BaseResponseDto { Success = false, Message = ex.Message };
-            }
-        }
-
         public async Task<BaseResponseDto> MarkAsReadAsync(int notificationId, int userId)
         {
             try
@@ -271,7 +247,7 @@ namespace BanTayVang.API.Services.Impl
                     return new BaseResponseDto { Success = false, Message = "Không tìm thấy thông báo" };
 
                 notification.IsRead = true;
-                notification.ReadAt = DateTime.UtcNow.AddHours(7); // BUG FIX (mục 44): xem giải thích ở CreatedAt phía trên
+                notification.ReadAt = DateTime.UtcNow.AddHours(7);
                 await _context.SaveChangesAsync();
 
                 return new BaseResponseDto { Success = true, Message = "Đã đánh dấu đã đọc" };
@@ -294,7 +270,7 @@ namespace BanTayVang.API.Services.Impl
                 foreach (var n in notifications)
                 {
                     n.IsRead = true;
-                    n.ReadAt = DateTime.UtcNow.AddHours(7); // BUG FIX (mục 44)
+                    n.ReadAt = DateTime.UtcNow.AddHours(7);
                 }
 
                 await _context.SaveChangesAsync();
@@ -334,10 +310,6 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // BUG FIX: ExamPaper.StartTime is stored as TRUE UTC (copied from ExamCampaign.StartTime,
-                // set via the frontend's .toISOString()). Comparing it against the fake-VN
-                // DateTime.UtcNow.AddHours(7) convention used elsewhere in this file made the
-                // "upcoming exams" list off by ~7 hours. Use real UTC here instead.
                 var now = DateTime.UtcNow;
                 var exams = await _context.ExamPapers
                     .Where(d => d.Status == "Active" && d.StartTime != null && d.StartTime > now)
@@ -382,8 +354,6 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // BUG FIX: same reasoning as GetUpcomingExamsAsync above - ExamPaper.StartTime is
-                // TRUE UTC, so compare against real UTC "now" instead of the fake-VN convention.
                 var now = DateTime.UtcNow;
                 var allExams = await _context.ExamPapers
                     .Where(d => d.Status == "Active" && d.StartTime != null && d.StartTime <= now)

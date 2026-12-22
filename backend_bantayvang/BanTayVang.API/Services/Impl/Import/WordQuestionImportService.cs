@@ -21,12 +21,6 @@ namespace BanTayVang.API.Services.Impl.Import
         private readonly IQuestionRepository _questionRepository;
         private MainDocumentPart? _currentMainDocumentPart;
 
-        // BUG FIX: [Cc]â[uU] only varied the case of C/U, not the "â" itself - a document whose
-        // headings are styled/typed in ALL CAPS ("CÂU 1:", uppercase Â = U+00C2, common with a Word
-        // "all caps" character style or text copy-pasted from an uppercase-heading template) never
-        // matched, so currentQuestion stayed null for the whole file and the import silently
-        // produced 0 questions with no error pointing at the real cause. RegexOptions.IgnoreCase
-        // handles "â"/"Â" (and any other case variant) correctly instead of hand-picking letters.
         private static readonly Regex QuestionStartRegex =
             new(@"^câu\s+(\d+)\s*[:\.]\s*(.*)", RegexOptions.Compiled | RegexOptions.Singleline | RegexOptions.IgnoreCase);
         private static readonly Regex OptionRegex =
@@ -131,14 +125,6 @@ namespace BanTayVang.API.Services.Impl.Import
                 var text = run.InnerText;
                 if (string.IsNullOrWhiteSpace(text)) continue;
 
-                // BUG FIX: a run with no explicit RunProperties (very common for plain,
-                // unformatted text - Word does not always emit a <w:rPr> element) used to make
-                // this method `continue` to the NEXT run instead of concluding "not bold/underlined".
-                // That let an unrelated later run in the same paragraph (e.g. trailing punctuation
-                // that happens to carry bold formatting) decide the result, so a perfectly plain
-                // answer could be misdetected as "correct" after common Word editing operations
-                // split a paragraph into several runs. A missing RunProperties simply means no
-                // formatting was applied, i.e. not bold and not underlined.
                 var props = run.RunProperties;
                 bool isBold = props?.Bold != null &&
                               props.Bold.Val?.ToString()?.ToLower() != "false" &&
@@ -173,13 +159,7 @@ namespace BanTayVang.API.Services.Impl.Import
             string? currentSuggestedAnswer = null;
             int questionNumber = 0;
             var state = ParseState.None;
-            // BUG FIX: unlike the Excel import strategies, this Word import path never checked for
-            // duplicate content (neither within the same file nor against the existing question bank),
-            // so importing a Word file could silently create duplicate questions. Mirror the same
-            // in-file + DB duplicate check the Excel strategies already use.
             var seenContents = new HashSet<string>();
-            // PERF: nạp bảng tra nội dung đã có trong CSDL một lần (trước đây mỗi câu trong file
-            // Word gọi FindDuplicateAsync riêng - xem GetContentIndexAsync).
             var existingByContent = department != "Không thuộc ngân hàng"
                 ? await _questionRepository.GetContentIndexAsync(department)
                 : new Dictionary<string, int>();
@@ -230,13 +210,6 @@ namespace BanTayVang.API.Services.Impl.Import
                 currentQuestion.CreatedBy = createdBy;
                 currentQuestion.CreatedAt = DateTime.UtcNow.AddHours(7);
                 currentQuestion.IsDeleted = false;
-                // Đáp án mẫu (chỉ áp dụng cho Tự luận, bỏ trống cũng không sao)
-                // BUG FIX: "Giải thích:"/"Lời giải:" (currentExplanation) was parsed via
-                // ExplanationRegex but never attached to the built Question anywhere - the regex,
-                // the state variable and its per-question reset all existed purely to compute a
-                // value that was then discarded. Question has no dedicated Explanation column, so
-                // fold it into SuggestedAnswer (the closest existing field) instead of silently
-                // dropping content an admin explicitly wrote in their Word document.
                 var suggestedAnswerParts = new[] { currentSuggestedAnswer, currentExplanation }
                     .Where(s => !string.IsNullOrWhiteSpace(s));
                 var combinedSuggestedAnswer = string.Join("\n\n", suggestedAnswerParts);
@@ -272,13 +245,6 @@ namespace BanTayVang.API.Services.Impl.Import
                 var qMatch = QuestionStartRegex.Match(text);
                 if (qMatch.Success)
                 {
-                    // BUG FIX: this block used to run AFTER a generic "attach pending image to
-                    // currentQuestion" check that ran unconditionally at the top of the loop.
-                    // When a paragraph both carried an image AND started a new "Câu N:" question,
-                    // that generic check fired first - using the STILL-OLD currentQuestion - so the
-                    // image ended up staged for the PREVIOUS question (finalized right below) instead
-                    // of the new one starting on this very line. Handling the image assignment here,
-                    // after currentQuestion has already been replaced, keeps it with the right question.
                     await FinalizeCurrentQuestionAsync();
                     questionNumber = int.Parse(qMatch.Groups[1].Value);
                     currentQuestion = new Question();
@@ -303,11 +269,6 @@ namespace BanTayVang.API.Services.Impl.Import
                 {
                     char letter = char.ToUpper(optMatch.Groups[1].Value[0]);
                     string content = optMatch.Groups[2].Value.Trim();
-                    // BUG FIX: MultipleChoiceImportStrategy (Excel) only adds a choice when its
-                    // content is non-blank; this Word parser added every "A./B./C./D." line
-                    // regardless, so a line like "B." with nothing typed after it (a common typo
-                    // when authoring in Word) became a real, saved QuestionOption with empty
-                    // Content - an empty answer slot shown to the student while taking the exam.
                     if (string.IsNullOrWhiteSpace(content))
                     {
                         state = ParseState.InOptions;

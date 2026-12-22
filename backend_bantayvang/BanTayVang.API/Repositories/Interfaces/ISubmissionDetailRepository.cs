@@ -16,6 +16,5 @@ namespace BanTayVang.API.Repositories.Interfaces
         /// (hết giờ, cả phòng thi nộp cùng lúc).
         /// </summary>
         Task DeleteAnswersByQuestionsAsync(int examSubmissionId, IEnumerable<int> questionIds);
-        Task<int> CountCorrectAnswersAsync(int examSubmissionId);
     }
 }

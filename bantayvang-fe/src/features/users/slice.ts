@@ -4,7 +4,6 @@ import type { UserDto, UserFilterDto, CreateUserDto, UpdateUserDto } from './typ
 
 interface UsersState {
   users: UserDto[]
-  selectedUser: UserDto | null
   isLoading: boolean
   error: string | null
   filter: UserFilterDto
@@ -12,7 +11,6 @@ interface UsersState {
 
 const initialState: UsersState = {
   users: [],
-  selectedUser: null,
   isLoading: false,
   error: null,
   filter: {
@@ -180,12 +178,6 @@ const usersSlice = createSlice({
     setFilter: (state, action) => {
       state.filter = { ...state.filter, ...action.payload }
     },
-    setSelectedUser: (state, action) => {
-      state.selectedUser = action.payload
-    },
-    clearError: (state) => {
-      state.error = null
-    },
   },
   extraReducers: (builder) => {
     builder
@@ -240,5 +232,5 @@ const usersSlice = createSlice({
   },
 })
 
-export const { setFilter, setSelectedUser, clearError } = usersSlice.actions
+export const { setFilter } = usersSlice.actions
 export default usersSlice.reducer

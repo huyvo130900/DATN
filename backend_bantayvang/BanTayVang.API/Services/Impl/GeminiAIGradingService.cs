@@ -92,16 +92,6 @@ namespace BanTayVang.API.Services.Impl
 
         private async Task<(double Score, string Comment)> CallGeminiApiAsync(string prompt, string? imageUrl, CancellationToken ct)
         {
-            // BUG FIX (ro ri bi mat): khoa API truoc day nam trong query string. HttpClient cua .NET
-            // tu log URL day du o muc Information (logger "System.Net.Http.HttpClient.*.LogicalHandler"),
-            // va muc Logging trong appsettings chi ha rieng "Microsoft.AspNetCore" nen category nay
-            // thua huong Default=Information -> MOI lan goi AI in nguyen van khoa ra log 2 lan.
-            // Da do thuc te: 180 dong chua khoa trong mot lan chay bo test. Log chi ra stdout, nhung
-            // stdout bi ghi vao file trong hau het cach trien khai that (IIS stdoutLog, Docker,
-            // systemd, hay bat ky he gom log).
-            // Gemini nhan khoa qua header x-goog-api-key - da thu truc tiep: header -> 429 (het quota,
-            // tuc khoa DA duoc xac thuc), khong co khoa -> 403, khoa sai -> 400. Header khong bi
-            // HttpClient log (no chi log method + URL).
             var url = $"https://generativelanguage.googleapis.com/v1beta/models/{_settings.Model}:generateContent";
 
             var parts = new List<object> { new { text = prompt } };

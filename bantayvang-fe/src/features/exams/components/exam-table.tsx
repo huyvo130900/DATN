@@ -216,7 +216,7 @@ export function ExamTable({
   )
 }
 
-export function StatusBadge({ status }: { status: string | null }) {
+function StatusBadge({ status }: { status: string | null }) {
   const map: Record<string, { variant: 'success' | 'warning' | 'neutral' | 'info'; label: string }> = {
     Active: { variant: 'success', label: 'Đang mở' },
     Draft: { variant: 'warning', label: 'Nháp' },

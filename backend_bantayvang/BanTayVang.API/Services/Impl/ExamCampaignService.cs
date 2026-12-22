@@ -45,25 +45,8 @@ namespace BanTayVang.API.Services.Impl
                 if (currentUserId.HasValue)
                 {
                     var currentUser = await _context.Users.FindAsync(currentUserId.Value);
-                    // BUG FIX: this endpoint is now reachable by any authenticated role (previously
-                    // ManagementOnly blocked students entirely - see controller comment). Only
-                    // RoleId==3 (Student) was scoped to their own department; RoleId==6
-                    // (ThiSinhNgoai, external candidates - also has a real Department string set at
-                    // registration approval time) fell through with no filter at all, which would
-                    // have shown every department's campaigns the moment students could reach this
-                    // endpoint. Apply the same department scoping to both roles.
-                    //
-                    // A campaign with NO row in ExamCampaignDepartments means "not restricted to any
-                    // specific department" (same as the old DepartmentId == null convention) and is
-                    // visible to everyone, matching prior behavior.
                     if (currentUser != null && (currentUser.RoleId == 3 || currentUser.RoleId == 6))
                     {
-                        // BUG FIX: a campaign in "AssignedList" mode almost always has an EMPTY
-                        // ExamCampaignDepartments (nothing to fill it with - eligibility comes from
-                        // ExamAssignment instead), so the "empty = visible to everyone" department
-                        // fallback above was matching it too - every student saw it in their list
-                        // and only got rejected at the very last step (start-exam), instead of the
-                        // list correctly reflecting who was actually invited.
                         var assignedCampaignIds = await _context.ExamAssignments
                             .Where(a => a.IsActive && a.UserId == currentUserId.Value && a.Exam!.ExamCampaignId != null)
                             .Select(a => a.Exam!.ExamCampaignId!.Value)
@@ -175,13 +158,6 @@ namespace BanTayVang.API.Services.Impl
                     ? dto.EndTime.Value.ToLocalTime() 
                     : dto.EndTime.Value;
 
-                // BUG FIX: the "is this time in the past" check below used to compare startLocal/endLocal
-                // (derived via .ToLocalTime(), which depends on the DEPLOYMENT SERVER's OS timezone setting)
-                // against `now` (a hardcoded fake-VN UtcNow+7h value). Whenever the server's OS timezone is
-                // NOT set to Vietnam (e.g. the common default of UTC in containers/cloud VMs), .ToLocalTime()
-                // is a no-op and startLocal/endLocal stay TRUE UTC, so comparing them to fake-VN `now` was off
-                // by ~7 hours and could wrongly reject valid future start/end times as "in the past". Compare
-                // the true-UTC instants directly instead - this is correct regardless of server OS timezone.
                 var nowUtc = DateTime.UtcNow;
                 var startUtc = dto.StartTime.Value.Kind == DateTimeKind.Utc
                     ? dto.StartTime.Value
@@ -264,9 +240,6 @@ namespace BanTayVang.API.Services.Impl
                     ? dto.EndTime.Value.ToLocalTime() 
                     : dto.EndTime.Value;
 
-                // BUG FIX: see identical fix + rationale in CreateAsync above - startLocal/endLocal
-                // depend on the deployment server's OS timezone via .ToLocalTime(), so comparing them
-                // against the fake-VN `now` for a past/future check is unreliable. Use true UTC instead.
                 var nowUtc = DateTime.UtcNow;
                 var startUtc = dto.StartTime.Value.Kind == DateTimeKind.Utc
                     ? dto.StartTime.Value
@@ -380,9 +353,6 @@ namespace BanTayVang.API.Services.Impl
                     return new BaseResponseDto { Success = false, Message = "Không tìm thấy kỳ thi" };
 
                 examCampaign.Status = status;
-                // BUG FIX (mục 45): dùng đúng quy ước giờ VN giả (AddHours(7)) như 2 chỗ set
-                // UpdatedAt/CreatedAt khác trong cùng file, tránh lệch hiển thị 7 tiếng so với
-                // các hành động Create/Update khác trên cùng bản ghi.
                 examCampaign.UpdatedAt = DateTime.UtcNow.AddHours(7);
                 await _context.SaveChangesAsync();
 
@@ -792,14 +762,6 @@ namespace BanTayVang.API.Services.Impl
                 var bankMC = bankEasyMC + bankMediumMC + bankHardMC;
                 var bankEssay = bankEasyEssay + bankMediumEssay + bankHardEssay;
 
-                // BUG FIX: each exam paper needs its OWN distinct set of questions - previously
-                // this only checked the bank had enough questions for ONE exam's worth, then
-                // GenerateExamsForCampaignAsync independently re-shuffled and re-drew from the SAME
-                // full pool for every exam in the batch, so "Đề 1"/"Đề 2"/... could end up with
-                // heavily overlapping (or, if the bank was exactly sized for one exam, IDENTICAL)
-                // question sets - defeating the whole point of giving different candidates
-                // different papers. Multiply every requirement by NumberOfExams so we only report
-                // "can generate" when the bank truly has enough DISTINCT questions for all of them.
                 var numExams = Math.Max(1, config.NumberOfExams);
                 var reqEasy = config.EasyQuestions * numExams;
                 var reqMedium = config.MediumQuestions * numExams;
@@ -888,15 +850,6 @@ namespace BanTayVang.API.Services.Impl
                 if (examCampaign == null)
                     return new BaseResponseDto { Success = false, Message = "Không tìm thấy kỳ thi" };
 
-                // BUG FIX: the "no duplicate questions across papers" guarantee above only holds
-                // WITHIN a single call to this method (it shuffles/slices one snapshot of the
-                // question bank across all N papers being created together). Nothing stopped this
-                // endpoint from being called again for a campaign that already has exam papers -
-                // whether from an admin re-running it to add more papers, a double-click, or a slow-
-                // network retry. A second call re-queries the FULL bank with no knowledge of which
-                // questions the first call already used, so the new batch of papers can duplicate
-                // (or fully repeat) questions from the existing batch - exactly the outcome this
-                // whole mechanism exists to prevent. Require existing papers to be removed first.
                 var alreadyHasExamPapers = await _context.ExamPapers.AnyAsync(d => d.ExamCampaignId == examCampaignId);
                 if (alreadyHasExamPapers)
                 {
@@ -944,12 +897,6 @@ namespace BanTayVang.API.Services.Impl
                 if (!solved)
                     return new BaseResponseDto { Success = false, Message = "Lỗi thuật toán phân bổ câu hỏi" };
 
-                // 3. Fetch questions matching criteria
-                // PERF: trước đây Include cả QuestionOptions, tức nạp toàn bộ nội dung mọi đáp án
-                // của cả ngân hàng câu hỏi vào RAM (5.000 câu x 4 đáp án = 20.000 dòng) chỉ để
-                // dùng đúng một thứ: SỐ LƯỢNG đáp án (EssayQuestionHelper coi câu 0 đáp án là tự
-                // luận). Và sau khi chọn xong, đoạn tạo ExamPaperQuestion bên dưới chỉ cần q.Id.
-                // Nên chiếu thẳng xuống SQL những trường thật sự cần.
                 var query = _context.Questions
                     .AsNoTracking()
                     .Where(q => q.IsDeleted != true);
@@ -1030,13 +977,6 @@ namespace BanTayVang.API.Services.Impl
 
                         _context.ExamPapers.Add(examPaper);
 
-                        // BUG FIX: this used to re-shuffle and re-Take from the SAME full pool on
-                        // every iteration, so exam papers could share most or all of their
-                        // questions (identical if the bank was exactly sized for one exam). The
-                        // pools were already randomly shuffled once above, so give each exam its
-                        // own consecutive slice (Skip(i*count)) instead - every exam gets a
-                        // disjoint set of questions, guaranteed by CheckExamsAvailabilityAsync
-                        // having already confirmed the bank holds enough for NumberOfExams papers.
                         var examQuestions = new List<QuestionPoolItem>();
                         examQuestions.AddRange(easyEssayPool.Skip(i * targetEE).Take(targetEE));
                         examQuestions.AddRange(medEssayPool.Skip(i * targetME).Take(targetME));
@@ -1046,11 +986,6 @@ namespace BanTayVang.API.Services.Impl
                         examQuestions.AddRange(medMCPool.Skip(i * targetMM).Take(targetMM));
                         examQuestions.AddRange(hardMCPool.Skip(i * targetHM).Take(targetHM));
 
-                        // Add to ExamPaperQuestion.
-                        // PERF: trước đây mỗi đề thi phải SaveChanges riêng ngay sau khi Add
-                        // ExamPaper chỉ để lấy examPaper.Id rồi mới gán được cho câu hỏi - tạo 30
-                        // đề = 30 lần ghi. Gắn qua navigation để EF tự điền khoá ngoại, và chỉ
-                        // SaveChanges MỘT lần ở cuối (vẫn trong cùng transaction như trước).
                         foreach (var q in examQuestions)
                         {
                             examPaper.ExamPaperQuestions.Add(new ExamPaperQuestion

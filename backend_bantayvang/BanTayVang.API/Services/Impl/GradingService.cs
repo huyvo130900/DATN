@@ -398,11 +398,6 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // BUG FIX: this was ManagementOnly (Admin + DeptManager) but had zero department
-                // scoping - unlike every other grading action in this controller (Regrade,
-                // ManualGrade, AiGradeBatch, GetResultsByExam...), which all restrict a DeptManager
-                // to their own department's submissions. A DeptManager could trigger a re-grade of
-                // every ungraded exam submission system-wide, not just their own department's.
                 var query = _context.ExamSubmissions
                     .AsNoTracking()
                     .Where(b => b.Status == "Completed" && (b.TotalScore == null || b.CorrectAnswers == null));

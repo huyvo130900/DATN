@@ -64,10 +64,6 @@ namespace BanTayVang.API.Repositories.Impl
 
         public async Task<List<ExamSubmission>> GetExpiredInProgressExamsAsync()
         {
-            // BUG FIX: this used to ignore ExamAssignment.ExtraMinutes entirely, so a supervisor
-            // granting a student extra time via "extend-time" had zero effect - this job would
-            // still auto-submit the student's exam at the ORIGINAL duration, right on schedule.
-            // Now folds in the per-user grant (if any, and only while IsActive) before comparing.
             var now = DateTime.UtcNow.AddHours(7);
             return await _dbSet
                 .Include(b => b.User)
@@ -96,14 +92,6 @@ namespace BanTayVang.API.Repositories.Impl
         {
             return await _dbSet
                 .CountAsync(b => b.UserId == userId && b.Status == "InProgress");
-        }
-
-        public async Task<List<ExamSubmission>> GetActiveSessionsByExamAsync(int examId)
-        {
-            return await _dbSet
-                .Include(b => b.User)
-                .Where(b => b.ExamPaperId == examId && b.Status == "InProgress")
-                .ToListAsync();
         }
 
         public async Task<List<ExamSubmission>> GetActiveSessionsByCampaignAsync(int examCampaignId)

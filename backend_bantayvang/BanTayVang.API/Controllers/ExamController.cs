@@ -83,12 +83,6 @@ namespace BanTayVang.API.Controllers
                 if (createDto.ExamCampaignId.HasValue)
                 {
                     var myDepartmentId = DepartmentAuthHelper.GetDeptManagerDepartmentId(User);
-                    // BUG FIX: `targetExamCampaign.DepartmentId != myDepartmentId` is false when
-                    // both are null - a DeptManager with no managed_department_id (myDepartmentId
-                    // null) could still link an exam paper to any "shared" campaign
-                    // (DepartmentId=null). myDepartmentId == null must fail closed on its own.
-                    // A campaign can now be scoped to 1-n departments (ExamCampaignDepartments) -
-                    // check membership there instead of the old single DepartmentId column.
                     var targetExamCampaignExists = await _context.ExamCampaigns.AnyAsync(k => k.Id == createDto.ExamCampaignId.Value);
                     var isLinkedToMyDept = myDepartmentId != null && await _context.Set<ExamCampaignDepartment>()
                         .AnyAsync(kd => kd.ExamCampaignId == createDto.ExamCampaignId.Value && kd.DepartmentId == myDepartmentId.Value);
@@ -141,8 +135,6 @@ namespace BanTayVang.API.Controllers
                 if (updateDto.ExamCampaignId.HasValue)
                 {
                     var myDepartmentId = DepartmentAuthHelper.GetDeptManagerDepartmentId(User);
-                    // BUG FIX: same fail-open as CreateExam above - null == null must still be denied.
-                    // Same ExamCampaignDepartments membership check as CreateExam above.
                     var targetExamCampaignExists = await _context.ExamCampaigns.AnyAsync(k => k.Id == updateDto.ExamCampaignId.Value);
                     var isLinkedToMyDept = myDepartmentId != null && await _context.Set<ExamCampaignDepartment>()
                         .AnyAsync(kd => kd.ExamCampaignId == updateDto.ExamCampaignId.Value && kd.DepartmentId == myDepartmentId.Value);
@@ -315,9 +307,6 @@ namespace BanTayVang.API.Controllers
             }
             else
             {
-                // [BUG FIX] For multi-choice questions, delete all previous answers first,
-                // then insert one row per selected choice. Without this, toggling choices
-                // would accumulate stale rows in SubmissionDetails and produce wrong scores.
                 var existing = _context.SubmissionDetails
                     .Where(c => c.ExamSubmissionId == dto.ExamSubmissionId && c.QuestionId == dto.QuestionId);
                 _context.SubmissionDetails.RemoveRange(existing);
@@ -397,12 +386,6 @@ namespace BanTayVang.API.Controllers
         [HttpGet("{examSubmissionId}/warnings")]
         public async Task<ActionResult<BaseResponseDto<int>>> GetWarningCount(int examSubmissionId)
         {
-            // BUG FIX: this endpoint had no ownership check at all - any authenticated user
-            // (any student, any dept manager) could read the cheating-warning count of ANY
-            // exam submission just by guessing/incrementing the id, leaking who got flagged for
-            // cheating on someone else's exam. Restrict to: the submission's own student, an
-            // Admin, or a DeptManager whose department the submission belongs to (same
-            // ownership pattern already used in GradingController.GetResultDetail).
             if (!DepartmentAuthHelper.IsAdmin(User))
             {
                 var examSubmission = await _context.ExamSubmissions

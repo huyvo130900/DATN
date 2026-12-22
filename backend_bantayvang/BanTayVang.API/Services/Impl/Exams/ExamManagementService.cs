@@ -54,13 +54,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     {
                         createDto.ExamPaperName = examCampaign.CampaignName;
                         createDto.StartTime = examCampaign.StartTime;
-                        // BUG FIX: examCampaign.Department (the obsolete single-department nav) is
-                        // never populated anymore now that a campaign can be gán cho 1-n khoa via
-                        // ExamCampaignDepartments - reading it here always produced null, silently
-                        // setting the manually-created ExamPaper's Department to null and breaking
-                        // every DeptManager ownership check on it afterward (ExamController compares
-                        // ExamPaper.Department == myDepartment everywhere). Derive it from the actual
-                        // department list instead.
                         createDto.Department = DepartmentLabelHelper.BuildDepartmentLabel(examCampaign);
 
                         if (examCampaign.DurationMinutes.HasValue && examCampaign.DurationMinutes.Value > 0)
@@ -102,11 +95,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         Department = createDto.Department,
                         MinPassQuestions = createDto.MinPassQuestions,
                         CreatedBy = createdBy,
-                        // BUG FIX: this used real UTC while ExamCampaignService.GenerateExamsForCampaignAsync
-                        // sets the same ExamPaper.CreatedAt field via UtcNow.AddHours(7) (the fake-VN-time
-                        // display convention used almost everywhere else for Created/UpdatedAt) - so an exam
-                        // paper's shown "creation time" was off by 7h depending on which of the two paths
-                        // created it. Match the established convention.
                         CreatedAt = DateTime.UtcNow.AddHours(7),
                         LinkTruyCap = GenerateSecureExamLink(createDto.ExamPaperCode),
                         ChecksumData = CalculateExamChecksum(createDto),
@@ -291,7 +279,7 @@ namespace BanTayVang.API.Services.Impl.Exams
                         existingExam.Department = DepartmentLabelHelper.BuildDepartmentLabel(examCampaign);
                     }
                     existingExam.UpdatedBy = updatedBy;
-                    existingExam.UpdatedAt = DateTime.UtcNow.AddHours(7); // BUG FIX: see CreateExamAsync above
+                    existingExam.UpdatedAt = DateTime.UtcNow.AddHours(7);
 
                     if (updateDto.QuestionIds.Any())
                     {
@@ -340,7 +328,7 @@ namespace BanTayVang.API.Services.Impl.Exams
 
                 exam.Status = status;
                 exam.UpdatedBy = updatedBy;
-                exam.UpdatedAt = DateTime.UtcNow.AddHours(7); // BUG FIX: see CreateExamAsync above
+                exam.UpdatedAt = DateTime.UtcNow.AddHours(7);
 
                 await _examPaperRepository.UpdateAsync(exam);
 
@@ -366,27 +354,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             catch (Exception ex)
             {
                 return new BaseResponseDto { Success = false, Message = ex.Message };
-            }
-        }
-
-        public async Task<BaseResponseDto> DeactivateExamAsync(int examId, int updatedBy, CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                var exam = await _examPaperRepository.GetByIdAsync(examId, cancellationToken);
-                if (exam == null)
-                    return BaseResponseDto.FailureResult("Exam not found");
-
-                exam.Status = "Inactive";
-                exam.UpdatedBy = updatedBy;
-                exam.UpdatedAt = DateTime.UtcNow.AddHours(7); // BUG FIX: see CreateExamAsync above
-                await _examPaperRepository.UpdateAsync(exam);
-                return BaseResponseDto.SuccessResult("Exam deactivated successfully");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error deactivating exam {ExamId}", examId);
-                return BaseResponseDto.FailureResult("Có lỗi xảy ra");
             }
         }
 

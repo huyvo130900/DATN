@@ -98,22 +98,6 @@ builder.Services.AddAuthentication(options =>
             }
             return Task.CompletedTask;
         },
-        // BUG FIX: special-purpose tokens (currently only the 15-minute password-reset token,
-        // marked with a "purpose" claim - see JwtService.GeneratePasswordResetToken) were only
-        // rejected by the custom JwtAuthenticationMiddleware, which just skips populating
-        // HttpContext.Items["UserId"] and lets the request continue down the pipeline. This
-        // standard AddJwtBearer handler runs independently right after that middleware and does
-        // its OWN signature/issuer/audience/lifetime validation with no knowledge of "purpose" -
-        // so it still authenticates the same token and sets HttpContext.User, meaning any action
-        // gated by a bare [Authorize] (no role/policy) that reads the caller via
-        // User.FindFirst("user_id")/ClaimTypes.NameIdentifier directly - rather than the app's own
-        // HttpContext.Items["UserId"] convention - would accept a leaked/stolen password-reset
-        // token as a full bearer credential. Checked every controller: none currently do this
-        // unsafely (the only direct-claims reads are gated by role policies a reset token can't
-        // satisfy, since it carries no "role" claim) - but that's a fragile convention to rely on,
-        // not a structural guarantee. Reject purpose-claimed tokens at the source instead, so
-        // HttpContext.User.Identity.IsAuthenticated is false for them regardless of which
-        // extraction pattern any future endpoint happens to use.
         OnTokenValidated = context =>
         {
             if (context.Principal?.FindFirst("purpose")?.Value is string purpose && !string.IsNullOrEmpty(purpose))
@@ -195,12 +179,6 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0
             }));
 
-    // BUG FIX: the "global" policy above was defined but never actually attached anywhere -
-    // only AuthController opts into rate limiting via [EnableRateLimiting("auth")], so every
-    // other controller (Question import, Grading, User, Exam generation, ...) had zero request
-    // throttling despite UseRateLimiter() being wired into the pipeline. GlobalLimiter applies to
-    // every request by default (endpoints can still stack a stricter named policy on top, as
-    // AuthController already does), giving the rest of the API the same baseline protection.
     options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
         System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
@@ -213,11 +191,6 @@ builder.Services.AddRateLimiter(options =>
 });
 
 
-// PERF: nén response. Các endpoint danh sách của app này trả JSON khá lớn (kết quả theo kỳ thi,
-// danh sách người dùng/câu hỏi, audit log tới 500 dòng) - JSON nén rất tốt, thường còn ~15-20%.
-// Bật cả cho HTTPS vì API chỉ phục vụ JSON do chính frontend gọi bằng Bearer token, không trả
-// nội dung bí mật lẫn dữ liệu do kẻ tấn công chèn trong cùng một response (điều kiện gây ra các
-// tấn công kiểu BREACH).
 builder.Services.AddResponseCompression(options =>
 {
     options.EnableForHttps = true;
@@ -228,14 +201,6 @@ builder.Services.AddResponseCompression(options =>
 // Add Health Checks
 builder.Services.AddHealthChecks();
 
-// Add CORS
-// BUG FIX (OWASP A05): SetIsOriginAllowed(origin => true) reflects back whatever Origin header
-// the caller sends as Access-Control-Allow-Origin, combined with AllowCredentials() - so ANY
-// website could make credentialed cross-origin calls to this API from a victim's browser. This
-// app currently authenticates via a Bearer token the frontend attaches manually (not a cookie a
-// browser would auto-send), which limits today's blast radius, but the settings still fail an
-// OWASP scan and would become a full CSRF hole the moment anything cookie-based is added (e.g.
-// the httpOnly-cookie token migration already being discussed). Restrict to configured origins.
 var corsAllowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? new[] { "http://localhost:3000", "https://localhost:3000" };
 builder.Services.AddCors(options =>
@@ -328,12 +293,6 @@ builder.Services.AddScoped<BanTayVang.API.Services.Interfaces.IAuditLogService, 
 
 // Background Jobs
 builder.Services.AddHostedService<BanTayVang.API.BackgroundJobs.AutoSubmitExpiredExamsJob>();
-// BUG FIX: AutoPublishExpiredExamsJob viết đầy đủ và đúng chuẩn BackgroundService nhưng CHƯA BAO
-// GIỜ được đăng ký ở đây, nên tính năng "tự công bố điểm khi kỳ thi hết hạn" thực tế không hoạt
-// động - lúc nào cũng phải bấm công bố tay. Xác nhận bằng log khởi động: dòng
-// "AutoPublishExpiredExamsJob started" không hề xuất hiện. Đáng chú ý là có 3 chỗ khác trong code
-// (AiGradingWorker, GradingController, CategoryService) viện dẫn job này như thể nó đang chạy,
-// nên lỗi loại này rất dễ sống lâu mà không ai phát hiện.
 builder.Services.AddHostedService<BanTayVang.API.BackgroundJobs.AutoPublishExpiredExamsJob>();
 
 // AI Grading
@@ -400,11 +359,6 @@ using (var scope = app.Services.CreateScope())
         ");
 
 
-        // BUG FIX: these 3 columns were added by later EF migrations but this manual bootstrap
-        // (which is what actually runs, since Database.Migrate() is never called - see comments
-        // above) never got the matching patches added. On a fresh/un-migrated DB, code that reads
-        // or writes these columns (essay teacher comments, suggested answers, essay image URLs)
-        // would throw "Invalid column name" at runtime.
         await context.Database.ExecuteSqlRawAsync(@"
             IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'SubmissionDetails' AND COLUMN_NAME = 'TeacherComment')
             BEGIN
@@ -444,10 +398,6 @@ using (var scope = app.Services.CreateScope())
             END
         ");
 
-        // BUG FIX (Đợt 3): account-lockout tracking columns for repeated failed logins,
-        // and defensive unique indexes to close TOCTOU duplicate-registration/username races.
-        // These are added the same idempotent bootstrap-SQL way as the other schema patches
-        // above, since Database.Migrate() is never called in this project.
         await context.Database.ExecuteSqlRawAsync(@"
             IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Users' AND COLUMN_NAME = 'FailedLoginAttempts')
             BEGIN
@@ -530,13 +480,6 @@ using (var scope = app.Services.CreateScope())
             startupLogger.LogWarning(idxEx, "Could not verify/create UX_ExamRegistrations_IdCardNumber_Pending (non-fatal, continuing startup).");
         }
 
-        // Filtered unique index: at most one InProgress ExamSubmission per (UserId, ExamPaperId).
-        // BUG FIX: StartExamAsync (ExamSessionService) does a plain "check active session, else
-        // insert" with no transaction/lock - a double-click or 2-tab retry on "start exam" can
-        // read "no active session" twice and insert 2 InProgress rows for the same user+exam,
-        // each with its own randomly-selected question set, both independently submittable.
-        // This index makes the race fail fast at the DB instead of silently duplicating data;
-        // StartExamAsync catches the resulting unique-violation and resumes the winning row.
         try
         {
             var dupActiveSessions = await context.Database.SqlQuery<int>($@"
@@ -566,10 +509,6 @@ using (var scope = app.Services.CreateScope())
             startupLogger.LogWarning(idxEx, "Could not verify/create UX_ExamSubmissions_User_Exam_InProgress (non-fatal, continuing startup).");
         }
 
-        // Unique index: at most one ExamAssignment row per (UserId, ExamId) - the row is meant to be
-        // reused across assign/unassign/extend-time cycles (IsActive toggles it, never deleted), so a
-        // plain per-pair uniqueness constraint is correct here (see BUG FIX comments in
-        // ExamAssignmentService.AssignUsersToExamAsync/ExtendExamTimeAsync for the races this closes).
         try
         {
             var dupAssignments = await context.Database.SqlQuery<int>($@"
@@ -599,12 +538,6 @@ using (var scope = app.Services.CreateScope())
             startupLogger.LogWarning(idxEx, "Could not verify/create UX_ExamAssignments_User_Exam (non-fatal, continuing startup).");
         }
 
-        // PERF: index cho các cột được WHERE/ORDER BY ở gần như mọi truy vấn. Trước đây DB chỉ
-        // có index FK do EF sinh theo quy ước, cộng 4 unique index ở trên - nên mọi lần lọc theo
-        // Status / Department / RoleId / IsRead hay sắp xếp theo SubmitTime đều là quét bảng.
-        // Thêm ở đây (không phải bằng migration) vì Database.Migrate() không bao giờ được gọi
-        // trong project này - xem các khối ALTER TABLE phía trên.
-        // Tạo phòng thủ: mỗi index một lần thử, lỗi thì chỉ cảnh báo chứ không làm sập startup.
         var perfIndexes = new (string Name, string Table, string Definition)[]
         {
             // Lọc "InProgress"/"Completed" + sắp xếp theo thời gian nộp (dashboard, thống kê, giám sát)
@@ -707,5 +640,11 @@ app.MapHub<BanTayVang.API.Hubs.ExamMonitorHub>("/hubs/exam-monitor");
 app.MapHub<BanTayVang.API.Hubs.NotificationHub>("/hubs/notifications");
 
 app.MapControllers();
+
+// Phuc vu giao dien React (ban build dat trong wwwroot) cho moi duong dan khong
+// khop API hay SignalR Hub. Can co dong nay thi dinh tuyen phia trinh duyet moi
+// hoat dong: khong co no, tai lai trang o /dang-ky hay /thi se tra ve 404.
+// Khi chay dev (wwwroot chua co index.html) dong nay khong anh huong gi.
+app.MapFallbackToFile("index.html");
 
 app.Run();

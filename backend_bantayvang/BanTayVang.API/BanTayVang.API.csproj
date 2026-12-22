@@ -21,7 +21,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.1" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
-    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
 
     <!-- Excel & Email packages -->
     <PackageReference Include="ClosedXML" Version="0.102.2" />
@@ -30,19 +29,6 @@
     <!-- ExcelDataReader for old .xls and .xlsb files -->
     <PackageReference Include="ExcelDataReader" Version="3.7.0" />
     <PackageReference Include="ExcelDataReader.DataSet" Version="3.7.0" />
-
-    <!-- SignalR for real-time -->
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Common" Version="8.0.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Controllers\" />
-    <Folder Include="DTOs\" />
-    <Folder Include="Models\" />
-    <Folder Include="Repositories\Interfaces\" />
-    <Folder Include="Repositories\Impl\" />
-    <Folder Include="Services\Interfaces\" />
-    <Folder Include="Services\Impl\" />
   </ItemGroup>
 
 </Project>

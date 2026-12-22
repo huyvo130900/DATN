@@ -8,15 +8,6 @@ namespace BanTayVang.API.Middleware
         private readonly RequestDelegate _next;
         private readonly ILogger<AuditLogMiddleware> _logger;
 
-        // PERF: "GET" từng nằm trong danh sách này, nghĩa là MỖI request đọc dữ liệu cũng ghi
-        // thêm một dòng AuditLogs, chờ đồng bộ ngay trong request. Đo trên DB thật: 18.867 dòng
-        // AuditLogs, trong đó 16.493 (87%) là GET - lớn gấp hơn chục lần toàn bộ dữ liệu nghiệp
-        // vụ cộng lại (257 câu hỏi, 46 user, 39 bài thi). Ba hậu quả: mỗi lần đọc chậm thêm một
-        // lượt ghi DB; bảng phình vô hạn vì Phòng chờ thi poll 30 giây và chuông thông báo poll
-        // 60 giây cứ chạy là cứ ghi; và trang Nhật ký thao tác bị loãng, hành động thật bị chôn
-        // giữa hàng nghìn dòng "GET /api/Notification/unread-count".
-        // Nhật ký thao tác chỉ cần ghi các thay đổi - cộng một danh sách trắng nhỏ ở dưới cho
-        // những lượt ĐỌC thật sự cần dấu vết.
         private static readonly HashSet<string> AuditedMethods = new(StringComparer.OrdinalIgnoreCase)
         {
             "POST", "PUT", "DELETE", "PATCH"

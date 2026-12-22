@@ -11,23 +11,6 @@ namespace BanTayVang.API.Services.Impl.Import
             _strategies = strategies;
         }
 
-        /// <summary>
-        /// Select strategy by question type ID.
-        /// Kept for backward compatibility only — prefer GetStrategy(categoryName) which is ID-independent.
-        /// </summary>
-        [Obsolete("Use GetStrategy(categoryName) to avoid ID coupling with DB.")]
-        public IQuestionImportStrategy GetStrategyById(int questionTypeId)
-        {
-            return questionTypeId switch
-            {
-                1 => _strategies.FirstOrDefault(s => s is MultipleChoiceImportStrategy)
-                     ?? throw new InvalidOperationException("Không tìm thấy chiến lược import câu hỏi Trắc nghiệm."),
-                2 => _strategies.FirstOrDefault(s => s is EssayImportStrategy)
-                     ?? throw new InvalidOperationException("Không tìm thấy chiến lược import câu hỏi Tự luận."),
-                _ => throw new NotSupportedException($"Loại câu hỏi ID '{questionTypeId}' không được hỗ trợ import qua Excel. Thay vào đó hãy dùng GetStrategy(categoryName).")
-            };
-        }
-
         public IQuestionImportStrategy GetStrategy(string questionTypeName)
         {
             if (string.IsNullOrWhiteSpace(questionTypeName))

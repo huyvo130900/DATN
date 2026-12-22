@@ -62,9 +62,6 @@ const questionsSlice = createSlice({
     setFilter: (state, action) => {
       state.filter = { ...state.filter, ...action.payload }
     },
-    clearError: (state) => {
-      state.error = null
-    },
   },
   extraReducers: (builder) => {
     builder
@@ -88,5 +85,5 @@ const questionsSlice = createSlice({
   },
 })
 
-export const { setFilter, clearError } = questionsSlice.actions
+export const { setFilter } = questionsSlice.actions
 export default questionsSlice.reducer

@@ -34,15 +34,6 @@ namespace BanTayVang.API.Controllers
         /// <summary>
         /// GET /api/Question — Admin thấy tất cả, DeptManager chỉ thấy câu hỏi của khoa mình
         /// </summary>
-        // BUG FIX (CRITICAL, confirmed live with a real Student account): this only had the
-        // class-level [Authorize] - ANY logged-in user, including students, could call it (and
-        // GetQuestion/GetRandom below) and get QuestionDto back, which includes
-        // QuestionOptionDto.IsCorrect and Question.SuggestedAnswer - the actual answer key for
-        // every question in the bank, across every department, including ones on exams they're
-        // about to take. The real exam-taking flow never uses this controller at all (it calls
-        // ExamController.GetExamQuestions, which deliberately maps to ExamChoiceDto - no
-        // IsCorrect field exists on that type). Restrict to Admin/DeptManager like every other
-        // question-bank management endpoint in this controller already is.
         [HttpGet]
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<PagedResultDto<QuestionDto>>>> GetQuestions([FromQuery] QuestionFilterDto filter)
@@ -165,11 +156,6 @@ namespace BanTayVang.API.Controllers
         /// </summary>
         [HttpPost("preview-excel")]
         [Authorize(Policy = "ManagementOnly")]
-        // BUG FIX: unlike UploadController's image endpoints ([RequestSizeLimit(10MB)]), the
-        // Excel/Word import endpoints had no explicit cap - only Kestrel's ~28MB default applied.
-        // A highly-compressed "zip bomb" .xlsx/.docx (both are ZIP containers under the hood) well
-        // under that limit can still expand to gigabytes once ClosedXML/OpenXml parses it, so cap
-        // the upload itself rather than relying on the framework default.
         [RequestSizeLimit(20_971_520)] // 20MB
         public async Task<ActionResult<BaseResponseDto<List<QuestionDto>>>> PreviewExcel(
             IFormFile file,
@@ -261,12 +247,6 @@ namespace BanTayVang.API.Controllers
             }
 
             var questionCategory = await _categoryRepository.GetByIdAsync(questionCategoryId);
-            // BUG FIX: matched only the literal substring "tự luận" in the category name, but this
-            // app's real essay category is stored under the short code "TL" (see EssayQuestionHelper -
-            // the same mismatch already fixed for question create/update and the FE form dialog), so
-            // downloading the template for a TL category always named the file "..._trac_nghiem.xlsx".
-            // The template's actual CONTENT was already correct (built from CategoryName via
-            // QuestionImportStrategyFactory) - only the downloaded file's name was wrong.
             string loaiNameNormalized = questionCategory != null
                 ? (EssayQuestionHelper.IsEssayCategory(questionCategory.CategoryName) ? "tu_luan" : "trac_nghiem")
                 : "cau_hoi";
@@ -387,11 +367,6 @@ namespace BanTayVang.API.Controllers
                 if (!string.IsNullOrEmpty(myDept)) selectedKhoa = myDept;
             }
 
-            // BUG FIX: this used to call CreateQuestionAsync and increment `saved` unconditionally,
-            // ignoring its actual Success/Message result. A question rejected by CreateQuestionAsync
-            // (duplicate content, validation failure, etc.) was silently dropped while the response
-            // still claimed every question in the batch was imported successfully. Now we track real
-            // successes and surface the per-question failure messages.
             int saved = 0;
             var failMessages = new List<string>();
             foreach (var dto in questions)

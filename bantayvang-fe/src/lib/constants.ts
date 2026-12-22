@@ -1,5 +1,3 @@
-export const APP_NAME = 'Kiểm tra nội bộ'
-
 export const ROLES = {
   ADMIN: 'Admin',
   DEPT_MANAGER: 'DeptManager',
@@ -26,22 +24,7 @@ export const ROLE_IDS = {
 // Admin full access
 export const ADMIN_ROLES: RoleType[] = [ROLES.ADMIN]
 
-// Roles có thể quản lý đề thi / câu hỏi
-export const MANAGEMENT_ROLES: RoleType[] = [ROLES.ADMIN, ROLES.DEPT_MANAGER]
-
-export const EXAM_STATUS = {
-  DRAFT: 'Draft',
-  ACTIVE: 'Active',
-  INACTIVE: 'Inactive',
-} as const
-
-export const SUBMISSION_STATUS = {
-  IN_PROGRESS: 'InProgress',
-  COMPLETED: 'Completed',
-  PAUSED: 'Paused',
-} as const
-
-export const CLASSIFICATION = {
+const CLASSIFICATION = {
   XUAT_SAC: 'Xuất sắc',   // >= 9.0
   GIOI: 'Giỏi',            // >= 8.0
   KHA: 'Khá',              // >= 6.5

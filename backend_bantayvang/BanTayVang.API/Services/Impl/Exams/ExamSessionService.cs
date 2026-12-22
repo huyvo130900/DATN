@@ -102,20 +102,8 @@ namespace BanTayVang.API.Services.Impl.Exams
                 }
 
                 var vietnamTime = DateTime.UtcNow.AddHours(7);
-                // OWASP A01: Broken Access Control - Time-based access control
-                // BUG FIX: examPaper.StartTime is stored as TRUE UTC (copied from ExamCampaign.StartTime,
-                // which the frontend sends via .toISOString()), while vietnamTime above is a FAKE VN time
-                // (UtcNow + 7h) used elsewhere in this method as a display/storage convention.
-                // Comparing a true-UTC value against a fake-VN value here made this gate off by ~7 hours.
-                // Use a separate real-UTC now for this comparison only; vietnamTime itself is left
-                // untouched because it is still correctly used below when stamping ExamSubmission.StartTime.
                 var nowUtcForStartCheck = DateTime.UtcNow;
 
-                // BUG FIX: ExamValidationService.ValidateStartExamAsync already bypasses this exact
-                // gate for a practice-mode campaign (IsPracticeMode - exists forever, no real
-                // schedule), but this method re-does its own independent StartTime check and had no
-                // idea about that flag, so a practice exam paper with a future/placeholder StartTime
-                // still got rejected here right after passing validation above. Same lookup, same bypass.
                 var startCheckCampaignId = startDto.ExamCampaignId ?? examPaper.ExamCampaignId;
                 var isPracticeMode = startCheckCampaignId.HasValue && await _context.ExamCampaigns
                     .AnyAsync(c => c.Id == startCheckCampaignId.Value && c.IsPracticeMode, cancellationToken);
@@ -206,12 +194,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         StartTime = vietnamTime
                     };
 
-                    // BUG FIX: without the DB-level unique index (UX_ExamSubmissions_User_Exam_InProgress,
-                    // see Program.cs), a double-click / 2-tab retry on "start exam" could read "no active
-                    // session" above twice and both branches would reach this insert, creating 2 InProgress
-                    // rows with 2 different random question sets. The index now rejects the loser with a
-                    // unique-constraint violation here - catch it and resume the winning row instead of
-                    // surfacing a generic error to a user who just double-clicked a button.
                     ExamSubmission? raceWinner = null;
                     try
                     {
@@ -241,10 +223,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         };
                     }
 
-                    // Lưu thứ tự câu hỏi đã chọn vào SubmissionDetail (placeholder, chưa có đáp án).
-                    // PERF: trước đây gọi AddAsync trong vòng lặp - AddAsync commit ngay mỗi dòng
-                    // nên đề 40 câu = 40 round-trip + 40 transaction riêng, nhân với số thí sinh
-                    // cùng bấm "vào thi" một lúc. Giờ chèn cả lô trong 1 lần SaveChanges.
                     var placeholders = selectedQuestions.Select(q => new SubmissionDetail
                     {
                         ExamSubmissionId = examSubmission.Id,
@@ -551,126 +529,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             }
         }
 
-        public async Task<BaseResponseDto> PauseExamAsync(int examSubmissionId, int userId, CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                _logger.LogInformation("Pausing exam session {SessionId} for user {UserId}", examSubmissionId, userId);
-
-                // OWASP A01: Broken Access Control - Verify ownership
-                var examSubmission = await _examSubmissionRepository.GetByIdAsync(examSubmissionId);
-                if (examSubmission == null || examSubmission.UserId != userId)
-                {
-                    await _securityService.LogSecurityEventAsync("UNAUTHORIZED_PAUSE_ATTEMPT",
-                        $"User {userId} attempted unauthorized pause of session {examSubmissionId}",
-                        userId, "High", cancellationToken);
-
-                    return new BaseResponseDto
-                    {
-                        Success = false,
-                        Message = "Không có quyền thao tác bài thi này"
-                    };
-                }
-
-                if (examSubmission.Status != "InProgress")
-                {
-                    return new BaseResponseDto
-                    {
-                        Success = false,
-                        Message = "Không thể tạm dừng bài thi ở trạng thái hiện tại"
-                    };
-                }
-
-                examSubmission.Status = "Paused";
-                await _examSubmissionRepository.UpdateAsync(examSubmission);
-
-                await _securityService.LogSecurityEventAsync("EXAM_PAUSED",
-                    $"User {userId} paused exam session {examSubmissionId}",
-                    userId, "Info", cancellationToken);
-
-                return new BaseResponseDto
-                {
-                    Success = true,
-                    Message = "Tạm dừng bài thi thành công"
-                };
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error pausing exam session {SessionId} for user {UserId}", examSubmissionId, userId);
-
-                await _securityService.LogSecurityEventAsync("EXAM_PAUSE_ERROR",
-                    $"System error pausing exam for user {userId}, session {examSubmissionId}: {ex.Message}",
-                    userId, "Medium", cancellationToken);
-
-                return new BaseResponseDto
-                {
-                    Success = false,
-                    Message = "Có lỗi xảy ra khi tạm dừng bài thi",
-                    Errors = new List<string> { "Lỗi hệ thống" }
-                };
-            }
-        }
-
-        public async Task<BaseResponseDto> ResumeExamAsync(int examSubmissionId, int userId, CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                _logger.LogInformation("Resuming exam session {SessionId} for user {UserId}", examSubmissionId, userId);
-
-                // OWASP A01: Broken Access Control - Verify ownership
-                var examSubmission = await _examSubmissionRepository.GetByIdAsync(examSubmissionId);
-                if (examSubmission == null || examSubmission.UserId != userId)
-                {
-                    await _securityService.LogSecurityEventAsync("UNAUTHORIZED_RESUME_ATTEMPT",
-                        $"User {userId} attempted unauthorized resume of session {examSubmissionId}",
-                        userId, "High", cancellationToken);
-
-                    return new BaseResponseDto
-                    {
-                        Success = false,
-                        Message = "Không có quyền thao tác bài thi này"
-                    };
-                }
-
-                if (examSubmission.Status != "Paused")
-                {
-                    return new BaseResponseDto
-                    {
-                        Success = false,
-                        Message = "Bài thi không ở trạng thái tạm dừng"
-                    };
-                }
-
-                examSubmission.Status = "InProgress";
-                await _examSubmissionRepository.UpdateAsync(examSubmission);
-
-                await _securityService.LogSecurityEventAsync("EXAM_RESUMED",
-                    $"User {userId} resumed exam session {examSubmissionId}",
-                    userId, "Info", cancellationToken);
-
-                return new BaseResponseDto
-                {
-                    Success = true,
-                    Message = "Tiếp tục bài thi thành công"
-                };
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error resuming exam session {SessionId} for user {UserId}", examSubmissionId, userId);
-
-                await _securityService.LogSecurityEventAsync("EXAM_RESUME_ERROR",
-                    $"System error resuming exam for user {userId}, session {examSubmissionId}: {ex.Message}",
-                    userId, "Medium", cancellationToken);
-
-                return new BaseResponseDto
-                {
-                    Success = false,
-                    Message = "Có lỗi xảy ra khi tiếp tục bài thi",
-                    Errors = new List<string> { "Lỗi hệ thống" }
-                };
-            }
-        }
-
         #region Private Helper Methods
 
         /// <summary>
@@ -690,9 +548,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             return remaining > 0 ? (int)remaining : 0;
         }
 
-        // BUG FIX: ExamAssignment.ExtraMinutes (granted via the supervisor "extend-time" action)
-        // used to never be read anywhere - the countdown a student saw, and the auto-submit job's
-        // expiry check, both silently ignored it, making "extend time" a no-op on the actual timer.
         private async Task<int> GetExtraMinutesAsync(int userId, int? examPaperId)
         {
             if (examPaperId == null) return 0;
@@ -703,12 +558,11 @@ namespace BanTayVang.API.Services.Impl.Exams
         }
 
         /// <summary>
-        /// OWASP A03: Injection - Sanitize HTML content to prevent XSS
-        /// BUG FIX: this used to be a case-sensitive .Replace() blacklist (e.g. "<script", "onerror=")
-        /// which <SCRIPT, OnError=, JavaScript: etc. all bypassed completely. Replaced with the same
-        /// case-insensitive regex-based approach already used in QuestionService.cs, for consistency.
-        /// Still not a full HTML sanitizer (a real allowlist-based library like HtmlSanitizer/Ganss.Xss
-        /// should replace this long-term), but it closes the trivial case-bypass.
+        /// OWASP A03 - Injection: lọc nội dung HTML người dùng nhập để chặn XSS.
+        /// Đối sánh KHÔNG phân biệt hoa thường, nên các biến thể như &lt;SCRIPT&gt; hay OnError=
+        /// đều bị chặn. Dùng chung cách làm với QuestionService.cs cho nhất quán.
+        /// Lưu ý: đây là bộ lọc theo danh sách cấm, chưa phải bộ làm sạch HTML đầy đủ;
+        /// hướng phát triển là thay bằng thư viện lọc theo danh sách cho phép (HtmlSanitizer).
         /// </summary>
         private static readonly System.Text.RegularExpressions.Regex DangerousTagPattern = new(
             @"<\s*(script|iframe|object|embed|svg|link|meta|style)\b[^>]*>",

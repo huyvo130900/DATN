@@ -44,14 +44,6 @@ namespace BanTayVang.API.Controllers
             try
             {
                 await _examRegistrationService.CreateAsync(dto);
-                // BUG FIX (PII disclosure): CreateAsync returns null when the CCCD already has an
-                // account or a pending application, instead of throwing a distinct message for
-                // each case, specifically so an anonymous caller cannot tell a real new registration
-                // apart from probing someone else's CCCD. The message text alone isn't enough -
-                // confirmed live that echoing the created row back as `Data` (populated on a real
-                // new registration, null on a duplicate) let the SAME probe be answered just by
-                // checking `data === null` instead of parsing the message. Never echo the result
-                // back to this anonymous endpoint - the caller already has everything they submitted.
                 return Ok(new { Message = "Đăng ký thành công. Vui lòng chờ xét duyệt.", Data = (object?)null });
             }
             catch (Exception ex)
@@ -91,12 +83,6 @@ namespace BanTayVang.API.Controllers
             if (reg == null || reg.Status != "Pending")
                 return NotFound(new { Message = "Không tìm thấy đơn đăng ký đang chờ duyệt." });
 
-            // Kiểm tra quyền: DeptManager chỉ được duyệt đơn của khoa mình.
-            // BUG FIX: `if (myDeptId.HasValue && ...)` bỏ qua hẳn việc kiểm tra khi tài khoản Quản
-            // lý khoa không có managed_department_id (vd tạo qua API tạo user đơn lẻ, đường này
-            // không bắt buộc chọn khoa như luồng import hàng loạt) - cho phép duyệt bất kỳ đơn nào
-            // của bất kỳ khoa nào. Phải chặn (fail-closed) khi Quản lý khoa không có khoa được gán,
-            // giống cách ExamCampaignController đã làm đúng.
             var role = User.FindFirst(ClaimTypes.Role)?.Value;
             if (role == "DeptManager")
             {
@@ -129,8 +115,6 @@ namespace BanTayVang.API.Controllers
             if (reg == null || reg.Status != "Pending")
                 return NotFound(new { Message = "Không tìm thấy đơn đăng ký đang chờ duyệt." });
 
-            // Kiểm tra quyền: DeptManager chỉ được từ chối đơn của khoa mình - xem ghi chú BUG FIX
-            // trong Approve() ở trên, cùng lỗi fail-open.
             var role = User.FindFirst(ClaimTypes.Role)?.Value;
             if (role == "DeptManager")
             {

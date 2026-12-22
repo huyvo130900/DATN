@@ -70,13 +70,6 @@ namespace BanTayVang.API.Services.Impl
                 if (!validation.IsValid)
                     return new FileUploadResult { Success = false, Message = validation.ErrorMessage };
 
-                // BUG FIX (path traversal): subFolder comes straight from an attacker-controlled
-                // query string (UploadController.UploadImage's [FromQuery] string folder, reachable
-                // by any ManagementOnly caller including DeptManager) with no sanitization. The same
-                // Path.Combine-discards-the-base-on-a-rooted-segment behavior already fixed for
-                // DeleteFileAsync below applies here too - e.g. folder="../../../somewhere" (or an
-                // absolute path) would let an uploaded file land outside wwwroot/uploads entirely.
-                // Sanitize the same way: reject rooted/traversal segments and verify containment.
                 var uploadsRoot = Path.GetFullPath(Path.Combine(_env.ContentRootPath, "wwwroot", "uploads"));
                 var safeSubFolder = string.IsNullOrWhiteSpace(subFolder) || Path.IsPathRooted(subFolder) || subFolder.Contains("..")
                     ? "questions"
@@ -132,18 +125,6 @@ namespace BanTayVang.API.Services.Impl
             {
                 if (string.IsNullOrEmpty(fileUrl)) return false;
 
-                // BUG FIX (arbitrary file deletion): this used to build the target path as
-                // Path.Combine(ContentRootPath, "wwwroot", new Uri(fileUrl).AbsolutePath.TrimStart('/'))
-                // with no further checks. Any ManagementOnly caller (Admin OR DeptManager) could pass
-                // fileUrl="file:///C:/anything/anywhere.ext" - Uri.AbsolutePath then returns
-                // "/C:/anything/anywhere.ext", and Path.Combine's documented behavior is to DISCARD
-                // every earlier segment once it sees one that looks rooted (a drive letter), so the
-                // "safe" base path was silently dropped entirely and File.Delete ran on the raw
-                // attacker-supplied absolute path - confirmed live: this deleted an arbitrary test
-                // file placed completely outside wwwroot. Every real upload URL this app ever hands
-                // out looks like "{scheme}://{host}/uploads/{subFolder}/{guid}.{ext}" (see
-                // UploadImageAsync above), so only ever resolve within wwwroot/uploads, and verify
-                // the final resolved path is still inside that directory before deleting anything.
                 var uploadsRoot = Path.GetFullPath(Path.Combine(_env.ContentRootPath, "wwwroot", "uploads"));
 
                 string relativePath;

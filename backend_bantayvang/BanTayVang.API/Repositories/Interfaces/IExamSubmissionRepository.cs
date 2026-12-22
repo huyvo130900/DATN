@@ -12,7 +12,6 @@ namespace BanTayVang.API.Repositories.Interfaces
         Task<List<ExamSubmission>> GetExpiredInProgressExamsAsync();
         Task<ExamSubmission?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<int> GetActiveSessionsCountAsync(int userId);
-        Task<List<ExamSubmission>> GetActiveSessionsByExamAsync(int examId);
         Task<List<ExamSubmission>> GetActiveSessionsByCampaignAsync(int examCampaignId);
         Task<IDbContextTransaction> BeginTransactionAsync();
     }

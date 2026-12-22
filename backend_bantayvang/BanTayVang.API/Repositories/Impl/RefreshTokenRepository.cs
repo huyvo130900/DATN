@@ -25,17 +25,6 @@ namespace BanTayVang.API.Repositories.Impl
                 .FirstOrDefaultAsync(rt => rt.Token == token);
         }
 
-        public async Task<List<RefreshToken>> GetActiveTokensByUserIdAsync(int userId)
-        {
-            return await _dbSet
-                .Where(rt => rt.UserId == userId && 
-                           !rt.IsRevoked && 
-                           !rt.IsUsed && 
-                           rt.ExpiresAt > DateTime.UtcNow)
-                .OrderByDescending(rt => rt.CreatedAt)
-                .ToListAsync();
-        }
-
         public async Task<int> RevokeAllUserTokensAsync(int userId)
         {
             var tokens = await _dbSet
@@ -67,35 +56,6 @@ namespace BanTayVang.API.Repositories.Impl
             refreshToken.IsRevoked = true;
             await _context.SaveChangesAsync();
             return true;
-        }
-
-        public async Task<int> CleanupExpiredTokensAsync()
-        {
-            var expiredTokens = await _dbSet
-                .Where(rt => rt.ExpiresAt <= DateTime.UtcNow || rt.IsUsed || rt.IsRevoked)
-                .ToListAsync();
-
-            if (expiredTokens.Any())
-            {
-                _dbSet.RemoveRange(expiredTokens);
-                await _context.SaveChangesAsync();
-            }
-
-            return expiredTokens.Count;
-        }
-
-        public async Task<List<RefreshToken>> GetTokensByIpAddressAsync(string ipAddress, int hours = 24)
-        {
-            if (string.IsNullOrEmpty(ipAddress))
-                return new List<RefreshToken>();
-
-            var cutoffTime = DateTime.UtcNow.AddHours(-hours);
-
-            return await _dbSet
-                .Include(rt => rt.User)
-                .Where(rt => rt.IpAddress == ipAddress && rt.CreatedAt >= cutoffTime)
-                .OrderByDescending(rt => rt.CreatedAt)
-                .ToListAsync();
         }
     }
 }

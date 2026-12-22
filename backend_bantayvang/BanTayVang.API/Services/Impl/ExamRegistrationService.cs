@@ -34,11 +34,6 @@ namespace BanTayVang.API.Services.Impl
                 throw new Exception("Vui lòng cung cấp email.");
             }
 
-            // BUG FIX: CCCD/phone were never validated for shape, and were compared/stored
-            // as-is - "012345678901" and "012345678901 " (trailing space) or mixed case (for the
-            // rare alphanumeric legacy CMND) were treated as different values, defeating the very
-            // duplicate-CCCD checks below and letting the same person re-register under a
-            // "different" CCCD that only differs by whitespace. Trim + validate shape up front.
             var idCardNumber = dto.IdCardNumber?.Trim() ?? string.Empty;
             if (!System.Text.RegularExpressions.Regex.IsMatch(idCardNumber, @"^\d{9}(\d{3})?$"))
             {
@@ -50,25 +45,12 @@ namespace BanTayVang.API.Services.Impl
                 throw new Exception("Số điện thoại không hợp lệ.");
             }
 
-            // BUG FIX: [Required] on the DTO only rejects a null DepartmentId - a caller bypassing
-            // the form (or a stale FE build) could still send an ID that doesn't exist in
-            // Departments, which would silently become a null Department on the User once
-            // approved (same "sees every campaign" gap this fix is closing).
             var departmentExists = await _context.Departments.AnyAsync(k => k.Id == dto.DepartmentId!.Value);
             if (!departmentExists)
             {
                 throw new Exception("Khoa/phòng ban không hợp lệ.");
             }
 
-            // BUG FIX (PII disclosure): this used to throw a distinct, specific message for
-            // "CCCD already has an account" vs "CCCD already has a pending application" - both
-            // returned straight to an ANONYMOUS, unauthenticated caller. That let anyone probe any
-            // CCCD number (a national ID, not something the caller need prove ownership of) and
-            // learn whether that real person already has an account or a pending request in this
-            // hospital's internal system, with zero authentication. Now both cases return null
-            // (silently not creating a duplicate row) and the controller sends back the exact same
-            // response shape/wording as a genuine new submission, so probing is indistinguishable
-            // from a real success.
             var userExists = await _context.Users.AnyAsync(u => u.Username == idCardNumber);
             if (userExists)
             {
@@ -81,10 +63,6 @@ namespace BanTayVang.API.Services.Impl
                 return null;
             }
 
-            // BUG FIX: this had no password strength check at all (only the DTO's [Required]) -
-            // confirmed live a 1-character password was accepted here, and this account becomes a
-            // real login-capable account the moment an admin approves the registration. Reuse the
-            // same ValidatePasswordStrength rules enforced on every other account-creation path.
             var passwordValidation = _passwordService.ValidatePasswordStrength(dto.Password);
             if (!passwordValidation.IsValid)
             {
@@ -119,12 +97,6 @@ namespace BanTayVang.API.Services.Impl
             }
             catch (DbUpdateException)
             {
-                // BUG FIX: the check-then-act reads above have a race window (two concurrent
-                // submissions for the same CCCD can both pass the checks before either commits) -
-                // the UX_ExamRegistrations_IdCardNumber_Pending / UX_Users_Username unique indexes
-                // (see Program.cs) correctly stop the DB from ever storing the duplicate, but
-                // without this catch the loser of the race would bubble up as a raw, untranslated
-                // EF/SQL exception message instead of the same "already registered" outcome.
                 return null;
             }
 
@@ -186,11 +158,6 @@ namespace BanTayVang.API.Services.Impl
             if (!string.IsNullOrEmpty(reg.Email))
             {
                 string subject = "Đơn đăng ký thi đã được phê duyệt";
-                // BUG FIX: FullName comes straight from the public, unauthenticated registration
-                // form and was interpolated into an isHtml:true email body unescaped - anyone
-                // could submit someone else's real address as reg.Email (no email verification
-                // exists for this flow) plus HTML/script in FullName, turning our own
-                // "no-reply@bantayvang.vn" sender into an HTML-injection/phishing delivery vector.
                 string safeFullName = WebUtility.HtmlEncode(reg.FullName);
                 string body = $"Chào {safeFullName},<br/><br/>Đơn đăng ký dự thi của bạn đã được duyệt thành công.<br/>" +
                               $"<b>Tài khoản đăng nhập:</b> {reg.IdCardNumber}<br/>" +

@@ -170,17 +170,6 @@ namespace BanTayVang.API.Services.Impl
                     };
                 }
 
-                // BUG FIX: "is this an essay category" is decided purely by matching CategoryName
-                // against EssayQuestionHelper.EssayCategoryNamesArray - a check baked into the SQL
-                // queries that gate auto-publish (AutoPublishExpiredExamsJob), manual publish
-                // (DepartmentController/GradingController), and the "pending essay grading" queue.
-                // Renaming a category that already has questions - e.g. "TL" -> "Tự luận (mở)" -
-                // flips whether every one of those questions is recognised as an essay, with no
-                // warning: auto-publish stops seeing them as ungraded and can publish scores that
-                // never counted their tự luận part, and the grading queue stops surfacing them to
-                // teachers at all. Block only the destructive direction (existing questions whose
-                // essay/non-essay classification would flip); a brand-new, still-empty category can
-                // still be renamed freely before any question is attached to it.
                 var questionCount = await _categoryRepository.GetQuestionCountAsync(id);
                 if (questionCount > 0)
                 {

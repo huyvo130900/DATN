@@ -11,7 +11,6 @@ namespace BanTayVang.API.Services.Interfaces
         Task<BaseResponseDto> MarkAsReadAsync(int notificationId, int userId);
         Task<BaseResponseDto> MarkAllAsReadAsync(int userId);
         Task<BaseResponseDto> DeleteNotificationAsync(int notificationId, int userId);
-        Task<BaseResponseDto> BroadcastAsync(string title, string message, string type = "Info");
 
         // Schedule
         Task<BaseResponseDto<List<ExamScheduleDto>>> GetUpcomingExamsAsync();

@@ -55,6 +55,5 @@ namespace BanTayVang.API.Services.Interfaces.Exams
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>Operation result</returns>
         Task<BaseResponseDto> DeleteExamAsync(int examId, int nguoiXoa, CancellationToken cancellationToken = default);
-        Task<BaseResponseDto> DeactivateExamAsync(int examId, int updatedBy, CancellationToken cancellationToken = default);
     }
 }

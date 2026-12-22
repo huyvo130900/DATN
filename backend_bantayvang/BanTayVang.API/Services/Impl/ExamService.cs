@@ -147,9 +147,6 @@ namespace BanTayVang.API.Services.Impl
                     .GroupBy(b => b.ExamPaperCode ?? b.ExamPaperId?.ToString())
                     .Select(g => g.First())
                     .Select(b => {
-                        // BUG FIX: bài luyện tập (ExamCampaign.IsPracticeMode) cũng bị ẩn điểm/đáp
-                        // án ở danh sách này cho tới khi công bố, giống hệt thi chính thức - mất
-                        // hẳn mục đích tự học lại câu sai ngay sau khi luyện tập xong.
                         var isPublished = b.IsIndividualResultPublished || (b.ExamPaper?.IsResultPublished ?? false) || (b.ExamCampaign?.IsPracticeMode ?? false);
                         return new ExamSubmissionDto
                         {
@@ -165,13 +162,6 @@ namespace BanTayVang.API.Services.Impl
                             ExamPaperCode = b.ExamPaperCode ?? b.ExamPaper?.ExamPaperCode,
                             StartTime = b.StartTime,
                             IsResultPublished = isPublished,
-                            // BUG FIX: `?? 0` on a genuinely unconfigured MinPassQuestions collapsed
-                            // into "CorrectAnswers >= 0", which is always true - a student with 0
-                            // configured threshold saw Pass=true regardless of score, even 1/20.
-                            // Uses the same shared rule as everywhere else (PassRuleHelper) instead
-                            // of a locally copy-pasted version, to avoid the two silently drifting.
-                            // `isPublished &&` cũ làm bài CHƯA công bố báo Pass=false (đọc ra là
-                            // "không đạt"); null mới đúng nghĩa "chưa công bố", khớp 2 dòng trên.
                             Pass = isPublished
                                 ? PassRuleHelper.ComputePass(b.CorrectAnswers, b.ExamCampaign?.MinPassQuestions, b.ExamPaper?.MinPassQuestions)
                                 : null,
@@ -205,16 +195,6 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // BUG FIX: `myDeptId` is null both for Admin (unrestricted, correct) AND for a
-                // DeptManager whose managed_department_id claim is empty (created via the
-                // single-user API path, which - unlike bulk import - doesn't require a department).
-                // The old `if (myDeptId.HasValue)` skipped this whole check for the latter case too,
-                // letting such an account see every department's live exam-monitoring data
-                // (student names, employee codes, cheating-warning counts). The caller
-                // (ExamController.GetActiveMonitorList) already resolves myDeptId via
-                // DepartmentAuthHelper.GetDeptManagerDepartmentId, which itself returns null for
-                // Admin - so we can't tell the two cases apart here. Callers must pass an
-                // unambiguous flag instead of relying on null-means-admin.
                 if (isDeptManager)
                 {
                     if (myDeptId == null)
@@ -347,19 +327,6 @@ namespace BanTayVang.API.Services.Impl
                         examSubmission.WarningCount ?? 0);
                 }
 
-                // [FIX v2] Trước đây việc "ép nộp bài" hoàn toàn phó mặc cho Frontend gọi onForceSubmit.
-                // Thí sinh có thể chặn/sửa JS để hàm đó không bao giờ chạy -> backend vẫn ghi nhận đủ
-                // số lần vi phạm nhưng bài thi vẫn ở trạng thái InProgress vô thời hạn. Chốt quyền
-                // sinh sát ở Server: khi đạt ngưỡng, tự gọi ForceSubmitAsync NGAY SAU KHI đã ghi nhận
-                // và thông báo cảnh báo thứ N (không return sớm, để CheatWarning + NotifyCheatingWarning
-                // của chính lần vi phạm gây khóa vẫn được lưu/hiển thị trên activity feed của giám thị).
-                // BUG FIX: FE only terminates/calls onForceSubmit when warningCount > MAX_CHEATING_WARNINGS
-                // (i.e. on the 7th violation - see isTerminated in use-anti-cheat.ts), but this used
-                // `>= maxCheatingWarnings` which force-submitted on the 6th violation already - one
-                // violation earlier than the student's own UI believes the exam ends. That silently
-                // locked the submission server-side (Status becomes "Completed") while the student's
-                // screen still showed the exam as in-progress, so their next answer/warning calls would
-                // start failing with "Bài thi đã kết thúc" for no reason they could see on screen.
                 const int maxCheatingWarnings = 6; // đồng bộ với MAX_CHEATING_WARNINGS bên FE (lib/constants.ts)
                 if (examSubmission != null &&
                     (warningType == "FULLSCREEN_EXIT" || (examSubmission.WarningCount ?? 0) > maxCheatingWarnings))

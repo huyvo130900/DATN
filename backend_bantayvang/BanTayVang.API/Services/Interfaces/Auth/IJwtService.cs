@@ -38,20 +38,6 @@ namespace BanTayVang.API.Services.Interfaces.Auth
         int? GetUserIdFromToken(string token);
 
         /// <summary>
-        /// Extract username from JWT token
-        /// </summary>
-        /// <param name="token">JWT token</param>
-        /// <returns>Username if valid, null otherwise</returns>
-        string? GetUsernameFromToken(string token);
-
-        /// <summary>
-        /// Check if token is expired
-        /// </summary>
-        /// <param name="token">JWT token</param>
-        /// <returns>True if expired</returns>
-        bool IsTokenExpired(string token);
-
-        /// <summary>
         /// Get token expiration time
         /// </summary>
         /// <param name="token">JWT token</param>
@@ -64,13 +50,5 @@ namespace BanTayVang.API.Services.Interfaces.Auth
         /// <param name="user">User entity</param>
         /// <returns>Password reset token</returns>
         string GeneratePasswordResetToken(User user);
-
-        /// <summary>
-        /// Validate password reset token
-        /// </summary>
-        /// <param name="token">Password reset token</param>
-        /// <param name="userId">Expected user ID</param>
-        /// <returns>True if valid</returns>
-        bool ValidatePasswordResetToken(string token, int userId);
     }
 }

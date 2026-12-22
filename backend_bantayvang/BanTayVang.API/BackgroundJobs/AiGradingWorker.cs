@@ -34,12 +34,6 @@ namespace BanTayVang.API.BackgroundJobs
         {
             _logger.LogInformation("AiGradingWorker started - cho doi cau tu luan can cham...");
 
-            // BUG FIX (resilience): ProcessItemAsync already guards every item with its own
-            // try/catch, but the `await foreach` enumeration itself had no equivalent guard -
-            // unlike AutoPublishExpiredExamsJob, whose per-iteration try/catch keeps its polling
-            // loop alive across transient errors. BackgroundService does not restart a faulted
-            // ExecuteAsync, so any exception escaping the enumeration (not just per-item failures)
-            // would permanently stop AI grading for the rest of the app's lifetime with no recovery.
             while (!stoppingToken.IsCancellationRequested)
             {
                 try
@@ -57,10 +51,6 @@ namespace BanTayVang.API.BackgroundJobs
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "AiGradingWorker: loi khong mong doi trong vong lap doc queue, se thu lai sau 5s");
-                    // BUG FIX: retried with no backoff at all - if the channel read fails
-                    // immediately and persistently, this would spin the loop as fast as possible,
-                    // pegging a CPU core and flooding the logs. Mirror AutoPublishExpiredExamsJob's
-                    // delay-between-iterations pattern instead of retrying instantly forever.
                     try { await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken); } catch (OperationCanceledException) { break; }
                 }
             }
@@ -116,22 +106,6 @@ namespace BanTayVang.API.BackgroundJobs
                 detail.AiComment = comment;
                 detail.AiGradingStatus = "Done";
 
-                // BUG FIX (race condition): `detail` was loaded into memory BEFORE the slow
-                // aiService.GradeEssayAsync call above. If a teacher manually graded this same
-                // SubmissionDetail (via a different request/DbContext) while we were waiting on the
-                // AI response, that write never touched our in-memory copy - so checking
-                // `detail.ScoreObtained == null` here would still see the stale pre-call value and
-                // overwrite the teacher's just-entered score with the AI's. Use ExecuteUpdateAsync
-                // scoped by `ScoreObtained == null` so the "is it still ungraded" check and the
-                // write happen as one atomic DB operation against the current row, not our stale
-                // snapshot. This update is deliberately separate from the SaveChangesAsync below,
-                // which only ever touches AiScore/AiComment/AiGradingStatus on the tracked entity.
-                //
-                // autoFinalize=false ("AI gợi ý, người chấm duyệt lại" mode): skip this write entirely
-                // so ScoreObtained stays null - AiScore/AiComment/AiGradingStatus="Done" above already
-                // give the grader the AI's suggestion, and the existing review UI
-                // (result-detail-dialog.tsx) requires them to pick 0/0.5/1 by hand before the score
-                // counts as final (RecalculateTotalScoreAsync below only sums non-null ScoreObtained).
                 if (autoFinalize)
                 {
                     await db.SubmissionDetails
@@ -220,18 +194,6 @@ namespace BanTayVang.API.BackgroundJobs
 
             if (examSubmission == null) return;
 
-            // BUG FIX (confirmed live): this used to load SubmissionDetails through the
-            // ExamSubmission's own .Include(), on the SAME DbContext ProcessItemAsync already used
-            // to load `detail` (the very row just AI-graded) at the top of this method. EF Core's
-            // identity map means a query for an entity that is already tracked in this context
-            // returns the EXISTING in-memory instance instead of the fresh database row - so this
-            // recalculation kept seeing `detail`'s STALE ScoreObtained (null, from before the
-            // ExecuteUpdateAsync write above) instead of the score that was just persisted. The
-            // essay's ScoreObtained was correctly saved to the database, but silently excluded from
-            // the exam's CorrectAnswers/TotalScore every time - reproduced live: AI graded a essay
-            // 1.0, the column showed 1.0, but the submission's total score never moved.
-            // AsNoTracking forces a fresh read straight from the database, bypassing the stale
-            // tracked instance entirely.
             var details = await db.SubmissionDetails
                 .AsNoTracking()
                 .Include(c => c.Question)

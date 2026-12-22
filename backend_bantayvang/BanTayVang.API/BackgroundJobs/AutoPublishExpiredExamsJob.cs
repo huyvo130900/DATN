@@ -87,10 +87,6 @@ namespace BanTayVang.API.BackgroundJobs
                 if (hasInProgress)
                     continue;
 
-                // BUG FIX: DepartmentController.ToggleExamVisibility (manual publish) blocks
-                // publishing while any essay question is still ungraded, but this auto-publish job
-                // had no such check - it could reveal scores that don't yet include ungraded essay
-                // answers. Apply the same guard so the two publish paths agree.
                 bool hasUngradedEssay = await db.SubmissionDetails
                     .AnyAsync(c => c.ExamSubmission != null
                                 && c.ExamSubmission.ExamPaperId == examPaper.Id

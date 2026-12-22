@@ -22,14 +22,6 @@ namespace BanTayVang.API.Services.Impl.Validation
         // OWASP: Define security patterns
         private static readonly Regex SafeTextPattern = new(@"^[^<>""'%;()&+]*$", RegexOptions.Compiled);
         private static readonly Regex ExamCodePattern = new(@"^[a-zA-Z0-9_-]+$", RegexOptions.Compiled);
-        // BUG FIX: the old pattern blocked any input containing a bare SQL keyword
-        // (SELECT, INSERT, UPDATE, DELETE, ...) as a whole word, which has no real security
-        // value here - all queries in this app go through EF Core LINQ (parameterized), never
-        // raw string-concatenated SQL - but it does false-positive on legitimate exam names and
-        // essay answers that use those words as ordinary English/medical terms (e.g. "Insert
-        // catheter tinh mach", "Select benh nhan phu hop"). Require actual SQL syntax around the
-        // keyword (comment markers, statement terminators, tautologies, UNION SELECT, or a
-        // keyword followed by its normal SQL clause) so plain natural-language use is not flagged.
         private static readonly Regex SqlInjectionPattern = new(
             @"(--|;\s*--|/\*.*?\*/)" +
             @"|('\s*(or|and)\s+.+?=)" +
@@ -107,12 +99,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     }
                 }
 
-                // BUG FIX: createDto.StartTime becomes ExamPaper.StartTime, which is stored as
-                // TRUE UTC (frontend sends via .toISOString()) - same class of bug already fixed
-                // a few lines below in ValidateStartExamAsync (see "round 2" comment) and in
-                // UpdateExamPaperDto's equivalent check, just missed here. Comparing it against
-                // the fake-VN-time UtcNow.AddHours(7) meant any start time within the next ~7
-                // hours (a perfectly valid near-future time) incorrectly tripped this warning.
                 if (createDto.StartTime < DateTime.UtcNow.AddMinutes(-10))
                 {
                     warnings.Add("Start time is in the past");
@@ -123,8 +109,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     return ValidationResultDto.Failure(errors, "VALIDATION_FAILED");
                 }
 
-                // BUG FIX (mục 43): ValidationResultDto.Success() luôn trả về Warnings rỗng,
-                // nên cảnh báo ở trên ("Start time is in the past") trước đây không bao giờ thực sự đến được response.
                 var successResult = ValidationResultDto.Success();
                 successResult.Warnings = warnings;
                 return successResult;
@@ -184,11 +168,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     return ValidationResultDto.Failure(errors, "EXAM_CLOSED");
                 }
 
-                // FIX 2: Dùng DateTime.UtcNow.AddHours(7) (giờ VN) thay vì DateTime.UtcNow.AddHours(7) phụ thuộc vào timezone của server
-                // BUG FIX (round 2): exam.StartTime (ExamPaper.StartTime) is stored as TRUE UTC
-                // (copied from ExamCampaign.StartTime, set via the frontend's .toISOString()), NOT the
-                // fake-VN convention used elsewhere in this codebase. Comparing it against
-                // DateTime.UtcNow.AddHours(7) made this gate off by ~7 hours. Compare against real UTC instead.
                 var nowUtcForStartCheck = DateTime.UtcNow;
 
                 // Kỳ thi luyện tập (IsPracticeMode) tồn tại vĩnh viễn - cần biết cờ này TRƯỚC khi
@@ -208,11 +187,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     return ValidationResultDto.Failure(errors, "EXAM_NOT_STARTED");
                 }
 
-                // BUG FIX: ExamCampaign.Status ("TamDung"/"DaKetThuc", set via the admin/DeptManager
-                // "change status" dropdown) used to never be checked here at all - pausing or manually
-                // ending a campaign only changed the badge shown in the admin UI, with zero effect on
-                // whether a student could still start a brand-new attempt while the campaign's own
-                // StartTime/EndTime window was still open. This is the actual emergency-stop gate.
                 if (campaignIdForStatusCheck.HasValue)
                 {
                     if (campaignInfo?.Status == "TamDung")
@@ -226,11 +200,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                         return ValidationResultDto.Failure(errors, "EXAM_CAMPAIGN_ENDED");
                     }
 
-                    // BUG FIX (feature): a campaign in "AssignedList" mode is only supposed to let
-                    // in the specific people an admin uploaded (see ExamCampaignController's
-                    // assign-from-excel) - before this check, ExamAssignment rows were written but
-                    // never read anywhere in the actual start-exam path, so ANY authenticated user
-                    // could still start it same as a normal campaign. This is the real gate.
                     if (campaignInfo?.AccessMode == "AssignedList")
                     {
                         var isAssigned = await _context.ExamAssignments
@@ -243,15 +212,6 @@ namespace BanTayVang.API.Services.Impl.Validation
                     }
                     else
                     {
-                        // BUG FIX (security): "AccessMode == Department" was NEVER actually enforced
-                        // here - ExamCampaignService.GetAllAsync's department filter is only a
-                        // list-VISIBILITY filter for the student's own exam list UI, not an access
-                        // control gate. A student who obtained an ExamPaperCode or ExamCampaignId for
-                        // a campaign restricted to a DIFFERENT department (shared link, browser
-                        // history, another student, a guessed/incremented id) could call this
-                        // start-exam endpoint directly and bypass the department scoping entirely.
-                        // Only applies to Student/ThiSinhNgoai - Admin/DeptManager are already
-                        // trusted with cross-department access elsewhere in this codebase.
                         var callerRole = await _context.Users
                             .Where(u => u.Id == userId)
                             .Select(u => new { u.RoleId, u.Department })
@@ -351,90 +311,6 @@ namespace BanTayVang.API.Services.Impl.Validation
             }
         }
 
-        public async Task<ValidationResultDto> ValidateAnswerSubmissionAsync(SubmitAnswerDto answerDto, int userId, CancellationToken cancellationToken = default)
-        {
-            var errors = new List<string>();
-
-            try
-            {
-                // OWASP A01: Broken Access Control
-                var examSession = await _examSubmissionRepository.GetByIdAsync(answerDto.ExamSubmissionId);
-                if (examSession == null)
-                {
-                    errors.Add("Exam session not found");
-                    return ValidationResultDto.Failure(errors, "SESSION_NOT_FOUND");
-                }
-
-                if (examSession.UserId != userId)
-                {
-                    errors.Add("Access denied to this exam session");
-                    _logger.LogWarning("Unauthorized access attempt to exam session {SessionId} by user {UserId}", answerDto.ExamSubmissionId, userId);
-                    return ValidationResultDto.Failure(errors, "ACCESS_DENIED");
-                }
-
-                if (examSession.Status != "InProgress")
-                {
-                    errors.Add("Exam session is not active");
-                    return ValidationResultDto.Failure(errors, "SESSION_INACTIVE");
-                }
-
-                // BUG FIX: same gap as ValidateStartExamAsync - a student already mid-exam kept
-                // being able to save answers and submit even after an admin/DeptManager paused or
-                // manually ended the campaign, because nothing here ever checked ExamCampaign.Status.
-                // This call is shared by both SaveAnswerAsync (per-answer) and, via
-                // ValidateExamSubmissionAsync, the final SubmitExamAsync - so this one check covers
-                // both "save answer" and "submit exam" for an in-progress session.
-                if (examSession.ExamCampaignId.HasValue)
-                {
-                    var campaignStatus = await _context.ExamCampaigns
-                        .Where(c => c.Id == examSession.ExamCampaignId.Value)
-                        .Select(c => c.Status)
-                        .FirstOrDefaultAsync(cancellationToken);
-                    if (campaignStatus == "TamDung" || campaignStatus == "DaKetThuc")
-                    {
-                        errors.Add("Kỳ thi đã bị tạm dừng hoặc kết thúc, không thể tiếp tục làm bài");
-                        return ValidationResultDto.Failure(errors, "EXAM_CAMPAIGN_PAUSED");
-                    }
-                }
-
-                // OWASP A03: Injection Prevention for essay answers
-                if (!string.IsNullOrEmpty(answerDto.EssayAnswer))
-                {
-                    if (ContainsSqlInjection(answerDto.EssayAnswer))
-                    {
-                        errors.Add("Answer contains invalid content");
-                        _logger.LogWarning("SQL injection attempt in answer submission by user {UserId}", userId);
-                        return ValidationResultDto.Failure(errors, "SECURITY_VIOLATION");
-                    }
-
-                    // OWASP A04: Validate answer length
-                    if (answerDto.EssayAnswer.Length > 5000)
-                    {
-                        errors.Add("Answer is too long (maximum 5000 characters)");
-                    }
-                }
-
-                // Validate question belongs to this exam
-                var examWithQuestions = await _examPaperRepository.GetWithQuestionsAsync(examSession.ExamPaperId!.Value);
-                var questionExists = examWithQuestions?.ExamPaperQuestions.Any(dc => dc.QuestionId == answerDto.QuestionId) ?? false;
-
-                if (!questionExists)
-                {
-                    errors.Add("Question does not belong to this exam");
-                    _logger.LogWarning("Invalid question access attempt: Question {QuestionId} in session {SessionId} by user {UserId}",
-                        answerDto.QuestionId, answerDto.ExamSubmissionId, userId);
-                    return ValidationResultDto.Failure(errors, "INVALID_QUESTION");
-                }
-
-                return ValidationResultDto.Success();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error validating answer submission for user {UserId}", userId);
-                return ValidationResultDto.Failure("Validation error occurred", "INTERNAL_ERROR");
-            }
-        }
-
         public async Task<ValidationResultDto> ValidateExamPermissionAsync(int examId, int userId, string operation, CancellationToken cancellationToken = default)
         {
             try
@@ -508,97 +384,6 @@ namespace BanTayVang.API.Services.Impl.Validation
             {
                 _logger.LogError(ex, "Error validating exam permission for user {UserId}", userId);
                 return ValidationResultDto.Failure("Permission validation error", "INTERNAL_ERROR");
-            }
-        }
-
-        public async Task<ValidationResultDto> ValidateUpdateExamAsync(UpdateExamPaperDto updateDto, CancellationToken cancellationToken = default)
-        {
-            var errors = new List<string>();
-
-            try
-            {
-                // OWASP A03: Injection Prevention
-                if (ContainsSqlInjection(updateDto.ExamPaperCode) || ContainsSqlInjection(updateDto.ExamPaperName))
-                {
-                    errors.Add("Input contains potentially malicious content");
-                    return ValidationResultDto.Failure(errors, "SECURITY_VIOLATION");
-                }
-
-                // Validate exam exists
-                var existingExam = await _examPaperRepository.GetByIdAsync(updateDto.Id);
-                if (existingExam == null)
-                {
-                    errors.Add("Exam not found");
-                    return ValidationResultDto.Failure(errors, "EXAM_NOT_FOUND");
-                }
-
-                // Check if exam code is being changed and if new code exists
-                if (existingExam.ExamPaperCode != updateDto.ExamPaperCode)
-                {
-                    var duplicateExam = await _examPaperRepository.GetByMaDeThiAsync(updateDto.ExamPaperCode);
-                    if (duplicateExam != null)
-                    {
-                        errors.Add("Exam code already exists");
-                    }
-                }
-
-                // Validate business rules
-                if (existingExam.Status == "Active" && updateDto.Status == "Inactive")
-                {
-                    // Check if there are active sessions
-                    var activeSessions = await _examSubmissionRepository.GetActiveSessionsByExamAsync(updateDto.Id);
-                    if (activeSessions.Any())
-                    {
-                        errors.Add("Cannot deactivate exam with active sessions");
-                    }
-                }
-
-                return errors.Any()
-                    ? ValidationResultDto.Failure(errors, "VALIDATION_FAILED")
-                    : ValidationResultDto.Success();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error validating exam update");
-                return ValidationResultDto.Failure("Validation error occurred", "INTERNAL_ERROR");
-            }
-        }
-
-        public async Task<ValidationResultDto> ValidateExamSubmissionAsync(SubmitExamDto submitDto, int userId, CancellationToken cancellationToken = default)
-        {
-            var errors = new List<string>();
-
-            try
-            {
-                // Validate session access
-                var sessionValidation = await ValidateAnswerSubmissionAsync(
-                    new SubmitAnswerDto { ExamSubmissionId = submitDto.ExamSubmissionId },
-                    userId,
-                    cancellationToken);
-
-                if (!sessionValidation.IsValid)
-                {
-                    return sessionValidation;
-                }
-
-                // Validate all answers in submission
-                foreach (var answer in submitDto.Answers)
-                {
-                    var answerValidation = await ValidateAnswerSubmissionAsync(answer, userId, cancellationToken);
-                    if (!answerValidation.IsValid)
-                    {
-                        errors.AddRange(answerValidation.Errors);
-                    }
-                }
-
-                return errors.Any()
-                    ? ValidationResultDto.Failure(errors, "SUBMISSION_VALIDATION_FAILED")
-                    : ValidationResultDto.Success();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error validating exam submission for user {UserId}", userId);
-                return ValidationResultDto.Failure("Validation error occurred", "INTERNAL_ERROR");
             }
         }
 

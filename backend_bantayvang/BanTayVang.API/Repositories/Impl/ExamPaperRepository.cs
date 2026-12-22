@@ -125,13 +125,6 @@ namespace BanTayVang.API.Repositories.Impl
                 .ToListAsync(cancellationToken);
         }
 
-        public async Task<List<ExamPaper>> GetExamsByKyThiAsync(int examCampaignId, CancellationToken cancellationToken = default)
-        {
-            return await _dbSet
-                .Where(d => d.ExamCampaignId == examCampaignId)
-                .ToListAsync(cancellationToken);
-        }
-
         public async Task<ExamPaper?> ResolveExamForCandidateAsync(int examCampaignId, int userId, CancellationToken cancellationToken = default)
         {
             var kyThiExams = await _dbSet

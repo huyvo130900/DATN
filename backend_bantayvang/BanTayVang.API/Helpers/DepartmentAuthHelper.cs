@@ -50,13 +50,6 @@ namespace BanTayVang.API.Helpers
             return !string.IsNullOrWhiteSpace(department);
         }
 
-        // BUG FIX: claim "department_claim" RONG truoc day duoc coi la "khong gioi han" -
-        // JwtService phat claim bang `user.Department ?? string.Empty`, nen mot tai khoan
-        // DeptManager co Department = NULL (Department tren DTO tao user la `string?`, khong
-        // [Required], nen chi can admin bo trong mot o) se nhan claim rong va vuot qua MOI
-        // so sanh khoa: xem/sua/xoa user va cau hoi cua moi khoa khac. Claim rong phai
-        // fail closed, giong cach managed_department_id == null da fail closed o
-        // ExamMonitorHub / StatisticsController / ExamCampaignController.
         public static bool CanAccessDepartment(ClaimsPrincipal user, string? department)
         {
             if (IsAdmin(user)) return true;

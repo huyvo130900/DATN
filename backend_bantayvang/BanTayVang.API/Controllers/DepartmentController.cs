@@ -801,16 +801,6 @@ namespace BanTayVang.API.Controllers
                     created++;
                 }
 
-                // BUG FIX: `errors` here is only ever populated with per-row SKIP notices (duplicate
-                // name, duplicate code, unusable name for auto-generating a code) - each one already
-                // does `skipped++; continue;`, i.e. it is designed to be a soft, per-row skip, not a
-                // fatal parse failure (a truly fatal problem, like "no matching column found", already
-                // returns BadRequest earlier and never reaches this point). But this block treated ANY
-                // skip notice as a reason to reject the ENTIRE file with created=0 - so importing a list
-                // where even one department already existed discarded every other genuinely new
-                // department in the same file too, forcing the admin to manually strip out every
-                // duplicate row before re-uploading from scratch. Skips are now just reported
-                // informationally alongside the departments that were actually created.
                 await _context.SaveChangesAsync();
 
                 return Ok(new

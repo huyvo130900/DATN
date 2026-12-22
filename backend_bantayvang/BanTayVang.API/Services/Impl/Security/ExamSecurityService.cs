@@ -60,11 +60,6 @@ namespace BanTayVang.API.Services.Impl.Security
                         break;
                 }
 
-                // BUG FIX: this only ever wrote to ILogger (console/log files), never to the
-                // AuditLogs table - so none of these security events (suspicious activity,
-                // cheating warnings, etc.) ever showed up in the admin-facing Audit Log screen,
-                // making it silently incomplete. Persist alongside the existing log call so it's
-                // actually queryable through AuditLogController.
                 await _auditLogService.LogActionAsync(
                     actionType: $"SECURITY_{eventType}",
                     description: $"[{severity}] {description}",
@@ -139,64 +134,6 @@ namespace BanTayVang.API.Services.Impl.Security
             {
                 _logger.LogError(ex, "Error getting warning count for exam session {ExamSessionId}", examSubmissionId);
                 return BaseResponseDto<int>.FailureResult("Failed to get warning count");
-            }
-        }
-
-        public async Task<BaseResponseDto<bool>> ValidateExamEnvironmentAsync(Dictionary<string, object> environmentData, CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                // Simple validation logic
-                var isValid = true;
-                
-                // Add validation logic here
-                
-                return BaseResponseDto<bool>.SuccessResult(isValid, "Environment validation completed");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error validating exam environment");
-                return BaseResponseDto<bool>.FailureResult("Failed to validate exam environment");
-            }
-        }
-
-        public async Task<BaseResponseDto<bool>> ShouldTerminateExamAsync(int examSubmissionId, CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                var warningCount = await _cheatWarningRepository.GetCountByExamSubmissionIdAsync(examSubmissionId);
-                var shouldTerminate = warningCount >= 5; // Terminate after 5 warnings
-                
-                return BaseResponseDto<bool>.SuccessResult(shouldTerminate, "Termination check completed");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error checking termination for exam session {ExamSessionId}", examSubmissionId);
-                return BaseResponseDto<bool>.FailureResult("Failed to check termination");
-            }
-        }
-
-        public async Task<BaseResponseDto<ExamSecuritySummaryDto>> GetSecuritySummaryAsync(int examSubmissionId, CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                var warnings = await _cheatWarningRepository.GetByExamSubmissionIdAsync(examSubmissionId);
-                
-                var summary = new ExamSecuritySummaryDto
-                {
-                    ExamSessionId = examSubmissionId,
-                    TotalWarnings = warnings.Count,
-                    CriticalWarnings = warnings.Count(w => w.MucDoNghiemTrong == "High"),
-                    LastWarningTime = warnings.LastOrDefault()?.ActionTime,
-                    SecurityStatus = warnings.Count >= 5 ? "Critical" : warnings.Count >= 3 ? "Warning" : "Normal"
-                };
-
-                return BaseResponseDto<ExamSecuritySummaryDto>.SuccessResult(summary, "Security summary retrieved successfully");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error getting security summary for exam session {ExamSessionId}", examSubmissionId);
-                return BaseResponseDto<ExamSecuritySummaryDto>.FailureResult("Failed to get security summary");
             }
         }
     }

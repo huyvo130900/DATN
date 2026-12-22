@@ -113,17 +113,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                 // Verify password
                 if (!_passwordService.VerifyPassword(loginDto.Password, user.Password ?? string.Empty))
                 {
-                    // SECURITY: track failed attempts and lock the account for 15 minutes after
-                    // 5 consecutive failures, to slow down online password-guessing/brute-force.
-                    // BUG FIX: this used to be `user.FailedLoginAttempts += 1;` on the in-memory
-                    // tracked entity, then a plain UpdateAsync - a classic non-atomic read-modify-
-                    // write. Firing several wrong-password attempts in parallel let each request
-                    // read the same starting count before any of them saved, so the counter never
-                    // actually reached 5 and the lockout could be bypassed entirely by brute-forcing
-                    // concurrently instead of sequentially - defeating the one control this code
-                    // exists for. Same class of bug already fixed elsewhere (WarningCount, OTP
-                    // FailedAttempts) - ExecuteUpdateAsync computes the new count AND the lockout
-                    // decision in one atomic SQL UPDATE, so concurrent attempts correctly stack.
                     const int maxFailedAttempts = 5;
                     await _context.Users
                         .Where(u => u.Id == user.Id)
@@ -192,9 +181,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     LastLoginAt = user.LastLoginAt ?? DateTime.UtcNow.AddHours(7),
                     Department = user.Department,
                     DeptManagerDeptId = user.DeptManagerDeptId,
-                    // BUG FIX: Gán DeptManagerDeptName từ navigation property ManagedDepartment.
-                    // Field này bị thiếu khiến frontend (DeptManager) không biết mình thuộc khoa nào
-                    // → filter department = null → GET /api/Question trả 0 kết quả.
                     DeptManagerDeptName = user.ManagedDepartment?.DepartmentName ?? user.Department
                 };
 
@@ -268,11 +254,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                     };
                 }
 
-                // BUG FIX: registration only checked IsNullOrWhiteSpace on the password, so
-                // anything meeting the DTO's bare [StringLength(6,100)] attribute - e.g. "111111"
-                // - was accepted, even though PasswordService.ValidatePasswordStrength already
-                // implements the real complexity/repeat/common-pattern rules used everywhere else
-                // (change-password, reset-password) - it just was never called here.
                 var passwordValidation = _passwordService.ValidatePasswordStrength(registerDto.Password);
                 if (!passwordValidation.IsValid)
                 {
@@ -293,11 +274,7 @@ namespace BanTayVang.API.Services.Impl.Auth
                     Username = registerDto.Username,
                     Password = hashedPassword,
                     FullName = registerDto.FullName,
-                    Email = registerDto.Email, // BUG FIX: was never persisted, User.Email stayed blank
-                    // BUG FIX: RoleId used to come from the client-facing RegisterDto (anonymous
-                    // endpoint) with a runtime override forcing it to 3 - one accidental refactor
-                    // away from a public self-registration -> Admin privilege escalation. Removed
-                    // the field from the DTO entirely and hardcode Student here instead.
+                    Email = registerDto.Email,
                     RoleId = 3,
                     EmployeeCode = registerDto.EmployeeCode,
                     JobTitle = registerDto.JobTitle,
@@ -778,12 +755,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                 var user = await _userRepository.GetByUsernameOrEmailAsync(email);
                 if (user == null || user.Status != true)
                 {
-                    // BUG FIX (timing attack, measured live: ~10ms vs ~7.7ms across 20 samples):
-                    // this returned immediately while the found-user path below calls SendCodeAsync,
-                    // which hashes the OTP with BCrypt (workFactor 10) - same class of side-channel
-                    // already fixed on login. Pay the same BCrypt cost here so the "don't reveal
-                    // whether this email exists" message the comment below promises isn't undermined
-                    // by response time.
                     BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString(), workFactor: 10);
 
                     // Don't reveal if email exists or not for security

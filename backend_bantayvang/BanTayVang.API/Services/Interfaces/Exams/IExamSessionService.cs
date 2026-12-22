@@ -35,23 +35,5 @@ namespace BanTayVang.API.Services.Interfaces.Exams
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>Exam progress details</returns>
         Task<BaseResponseDto<ExamSubmissionDto>> GetExamProgressAsync(int examSubmissionId, int userId, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Pauses an exam session
-        /// </summary>
-        /// <param name="examSubmissionId">Exam session ID</param>
-        /// <param name="userId">User ID for security validation</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Operation result</returns>
-        Task<BaseResponseDto> PauseExamAsync(int examSubmissionId, int userId, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Resumes a paused exam session
-        /// </summary>
-        /// <param name="examSubmissionId">Exam session ID</param>
-        /// <param name="userId">User ID for security validation</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Operation result</returns>
-        Task<BaseResponseDto> ResumeExamAsync(int examSubmissionId, int userId, CancellationToken cancellationToken = default);
     }
 }

@@ -45,7 +45,6 @@ namespace BanTayVang.API.Repositories.Impl
                     existing.ScoreObtained = detail.ScoreObtained;
                     
                     await UpdateAsync(existing);
-
                 }
                 else
                 {
@@ -86,16 +85,6 @@ namespace BanTayVang.API.Repositories.Impl
                 _dbSet.RemoveRange(records);
                 await _context.SaveChangesAsync();
             }
-        }
-
-        public async Task<int> CountCorrectAnswersAsync(int examSubmissionId)
-        {
-            var answers = await _dbSet
-                .Include(c => c.SelectedOption)
-                .Where(c => c.ExamSubmissionId == examSubmissionId && c.SelectedOptionId.HasValue)
-                .ToListAsync();
-
-            return answers.Count(a => a.SelectedOption?.IsCorrect == true);
         }
     }
 }

@@ -106,10 +106,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // BUG FIX: ExamCampaign.Status ("TamDung"/"DaKetThuc", set via the admin/DeptManager
-                // "change status" dropdown) used to never be checked anywhere in this save-answer
-                // path, so a student already mid-exam kept saving/submitting answers normally even
-                // after the campaign was paused or manually ended - the button had zero real effect.
                 if (examSubmission.ExamCampaignId.HasValue)
                 {
                     var campaignStatus = await _context.ExamCampaigns
@@ -216,9 +212,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // BUG FIX: same gap as SaveAnswerAsync - final submission never checked
-                // ExamCampaign.Status, so a paused/manually-ended campaign had no effect on a
-                // student's ability to submit an in-progress exam.
                 if (examSubmission.ExamCampaignId.HasValue)
                 {
                     var campaignStatus = await _context.ExamCampaigns
@@ -239,15 +232,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                 using var transaction = await _examSubmissionRepository.BeginTransactionAsync();
                 try
                 {
-                    // BUG FIX: nothing here previously stopped this manual submit from racing the
-                    // background AutoSubmitExpiredExamsJob (runs ~every minute) or a concurrent
-                    // ForceSubmitAsync call for the SAME submission - the Status=="Completed" check
-                    // done earlier in this method is a stale snapshot, not a lock. If the exam
-                    // duration elapses at almost the exact moment the student clicks "Nộp bài", both
-                    // paths could independently grade and write CorrectAnswers/TotalScore, with
-                    // whichever SaveChanges/commit lands last silently overwriting the other's score.
-                    // Atomically claim the row first (only one caller can flip InProgress->Completed);
-                    // the loser backs off instead of finalizing a submission someone else already did.
                     var claimed = await _context.ExamSubmissions
                         .Where(e => e.Id == submitDto.ExamSubmissionId && e.Status == "InProgress")
                         .ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, "Completed"), cancellationToken);
@@ -267,10 +251,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                         .GroupBy(a => a.QuestionId)
                         .ToList();
 
-                    // PERF: trước đây vòng lặp này, với mỗi câu hỏi, gọi DeleteAnswersByQuestionAsync
-                    // (1 SELECT + 1 SaveChanges) rồi AddAsync từng đáp án (mỗi lần lại 1 SaveChanges
-                    // nữa) - bài 40 câu tốn ~80 lượt đi về DB, đúng vào lúc hết giờ khi cả phòng thi
-                    // nộp cùng lúc. Giờ: 1 lệnh DELETE cho tất cả câu, rồi 1 lần ghi cho cả lô.
                     await _submissionDetailRepository.DeleteAnswersByQuestionsAsync(
                         submitDto.ExamSubmissionId,
                         answersByQuestion.Select(g => g.Key).ToList());
@@ -370,20 +350,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             if (examSubmission.Status != "InProgress")
                 return new BaseResponseDto { Success = false, Message = "Bài thi không ở trạng thái đang làm, không thể buộc nộp" };
 
-            // BUG FIX: this only checked ownership via examSubmission.ExamCampaignId, so a
-            // standalone exam paper not linked to any campaign (ExamCampaignId is optional - see
-            // CreateExamPaperDto) skipped the department check entirely, letting any DeptManager
-            // force-submit any student's session regardless of department. Fall back to the same
-            // User/ExamPaper name-based ownership check used everywhere else in the codebase
-            // (GradingController, etc.) when there's no campaign to check against.
-            //
-            // BUG FIX 2: `if (supervisorDeptId.HasValue)` also skipped this ENTIRE block whenever a
-            // DeptManager's managed_department_id claim was empty (an account created via the
-            // single-user API path, which doesn't require a department the way bulk import does) -
-            // silently allowing that account to force-submit ANY student's session in ANY
-            // department. `isDeptManager` (passed explicitly by the controller, since a null
-            // supervisorDeptId is otherwise indistinguishable from "system auto-lock, no
-            // supervisor at all") makes this fail-closed instead.
             if (isDeptManager)
             {
                 if (supervisorDeptId == null)
@@ -415,12 +381,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             await _securityService.LogSecurityEventAsync(
                 actionType, actionDescription, supervisorId, "High", CancellationToken.None);
 
-            // BUG FIX: this force-submit/auto-lock audit entry never carried a department tag,
-            // even though the owning department is already resolvable here (User.Department /
-            // ExamPaper.Department, same fields the isOwner check above already reads). Without it,
-            // AuditLogController.GetByExamSession's department-scoped filter (Where(l.Department ==
-            // myDepartment), used for DeptManagers) silently excludes this entry from a DeptManager's
-            // own exam-session audit trail even for their own students.
             await _auditLogService.LogActionAsync(
                 actionType: actionType,
                 description: actionDescription,
@@ -561,12 +521,6 @@ namespace BanTayVang.API.Services.Impl.Exams
                     };
                 }
 
-                // BUG FIX (OWASP A01/A03): verify the question actually belongs to this
-                // submission's exam paper, and (if a choice was selected) that the choice
-                // actually belongs to that question. Without this, a client could save an
-                // answer row referencing a QuestionId/SelectedOptionId that has nothing to
-                // do with the student's own exam paper - a data-integrity/broken-access-
-                // control gap, even though it does not directly inflate the final score.
                 var submissionExamPaperId = await _context.ExamSubmissions
                     .Where(b => b.Id == answerDto.ExamSubmissionId)
                     .Select(b => b.ExamPaperId)
@@ -706,12 +660,6 @@ namespace BanTayVang.API.Services.Impl.Exams
         /// </summary>
         private async Task AutoSubmitExpiredExam(ExamSubmission examSubmission, int userId, CancellationToken cancellationToken)
         {
-            // BUG FIX: same race as SubmitExamAsync (see comment there) but from the other side -
-            // this is called from SaveAnswerAsync (a student's own answer-save detecting expiry),
-            // ForceSubmitAsync, and the AutoSubmitExpiredExamsJob background job, so several of
-            // these paths could reach here for the SAME submission at nearly the same moment.
-            // Claim the row atomically first; whoever loses the race backs off instead of grading
-            // and overwriting a submission another path already finalized.
             var claimed = await _context.ExamSubmissions
                 .Where(e => e.Id == examSubmission.Id && e.Status == "InProgress")
                 .ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, "Completed"), cancellationToken);
@@ -755,9 +703,6 @@ namespace BanTayVang.API.Services.Impl.Exams
             return nowVN > examEndTime;
         }
 
-        // BUG FIX: ExamAssignment.ExtraMinutes (supervisor "extend-time" grant) used to never be
-        // read here, so a student's own answer-save would trip IsExamExpired -> AutoSubmitExpiredExam
-        // at the ORIGINAL duration even after being granted extra time.
         private async Task<int> GetExtraMinutesAsync(int userId, int? examPaperId)
         {
             if (examPaperId == null) return 0;

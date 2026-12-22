@@ -22,24 +22,11 @@ namespace BanTayVang.API.Services.Interfaces.Auth
         bool VerifyPassword(string password, string hashedPassword);
 
         /// <summary>
-        /// Generate a cryptographically secure random salt
-        /// </summary>
-        /// <returns>Base64 encoded salt</returns>
-        string GenerateSalt();
-
-        /// <summary>
         /// Validate password strength according to security policy
         /// </summary>
         /// <param name="password">Password to validate</param>
         /// <returns>Validation result with errors if any</returns>
         PasswordValidationResult ValidatePasswordStrength(string password);
-
-        /// <summary>
-        /// Generate a secure random password
-        /// </summary>
-        /// <param name="length">Password length (minimum 12)</param>
-        /// <returns>Generated password</returns>
-        string GenerateSecurePassword(int length = 16);
     }
 
     /// <summary>

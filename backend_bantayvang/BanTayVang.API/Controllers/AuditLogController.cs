@@ -31,13 +31,6 @@ namespace BanTayVang.API.Controllers
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 50)
         {
-            // DeptManager: chỉ thấy log của khoa mình
-            // BUG FIX: every SearchLogsAsync/GetRecentLogsAsync/etc. filter below only applies a
-            // department restriction when the string is non-empty (`if (!string.IsNullOrEmpty(department))`)
-            // - so a DeptManager whose Department claim came back empty (confirmed reachable: bulk
-            // Excel user-import doesn't require a department for management-role rows, unlike the
-            // single-user create/edit form) would silently see EVERY department's logs, including
-            // Admin's own actions, instead of none. Fail closed instead of fail open.
             string? myDepartment = null;
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
@@ -66,8 +59,6 @@ namespace BanTayVang.API.Controllers
         [HttpGet("recent")]
         public async Task<ActionResult<BaseResponseDto<List<AuditLogEntry>>>> GetRecent([FromQuery] int top = 500)
         {
-            // BUG FIX: fail closed (Forbid) instead of silently showing all-department logs when
-            // a DeptManager's Department claim is empty - see matching comment in GetLogs above.
             if (DepartmentAuthHelper.IsDeptManager(User) && string.IsNullOrEmpty(DepartmentAuthHelper.GetDepartmentClaim(User)))
             {
                 return Forbid();
@@ -80,8 +71,6 @@ namespace BanTayVang.API.Controllers
         [HttpGet("user/{userId}")]
         public async Task<ActionResult<BaseResponseDto<List<AuditLogEntry>>>> GetByUser(int userId, [FromQuery] int top = 100)
         {
-            // BUG FIX: fail closed (Forbid) instead of silently showing all-department logs when
-            // a DeptManager's Department claim is empty - see matching comment in GetLogs above.
             if (DepartmentAuthHelper.IsDeptManager(User) && string.IsNullOrEmpty(DepartmentAuthHelper.GetDepartmentClaim(User)))
             {
                 return Forbid();
@@ -94,8 +83,6 @@ namespace BanTayVang.API.Controllers
         [HttpGet("exam-session/{examSubmissionId}")]
         public async Task<ActionResult<BaseResponseDto<List<AuditLogEntry>>>> GetByExamSession(int examSubmissionId)
         {
-            // BUG FIX: fail closed (Forbid) instead of silently showing all-department logs when
-            // a DeptManager's Department claim is empty - see matching comment in GetLogs above.
             if (DepartmentAuthHelper.IsDeptManager(User) && string.IsNullOrEmpty(DepartmentAuthHelper.GetDepartmentClaim(User)))
             {
                 return Forbid();
@@ -113,8 +100,6 @@ namespace BanTayVang.API.Controllers
             [FromQuery] DateTime? from = null,
             [FromQuery] DateTime? to = null)
         {
-            // BUG FIX: fail closed (Forbid) instead of silently showing all-department logs when
-            // a DeptManager's Department claim is empty - see matching comment in GetLogs above.
             if (DepartmentAuthHelper.IsDeptManager(User) && string.IsNullOrEmpty(DepartmentAuthHelper.GetDepartmentClaim(User)))
             {
                 return Forbid();

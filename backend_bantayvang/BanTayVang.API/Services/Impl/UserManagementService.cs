@@ -54,12 +54,6 @@ namespace BanTayVang.API.Services.Impl
                         (u.FullName ?? "").ToLower().Contains(keyword));
                 }
 
-                // BUG FIX: Skip/Take with no OrderBy has no guaranteed row order in SQL Server, so
-                // page 2+ could show duplicate or missing rows compared to page 1. Order by Id for
-                // a stable, deterministic sort.
-                // PERF: trước đây dùng .ToList() đồng bộ (chặn thread pool trên đường async) và
-                // không có AsNoTracking, nên EF theo dõi thay đổi cho từng User + ManagedDepartment
-                // của một danh sách chỉ để đọc.
                 var pagedUsers = (await query
                     .AsNoTracking()
                     .OrderBy(u => u.Id)
@@ -127,28 +121,12 @@ namespace BanTayVang.API.Services.Impl
                         return new BaseResponseDto<UserDto> { Success = false, Message = "Mã nhân viên đã tồn tại trong hệ thống (bao gồm cả thùng rác)" };
                 }
 
-                // BUG FIX: CreateUserDto.Password had no length/strength constraint at all (unlike
-                // RegisterDto), and this method never called ValidatePasswordStrength - an
-                // admin/DeptManager could create a user with e.g. a 1-character password. Enforce
-                // the same rule used for self-registration and password resets. (Deliberately NOT
-                // applied to the bulk Excel/CSV import path, which keeps its own default-password
-                // behavior for empty rows - see ImportUsersFromExcelAsync.)
                 var passwordValidation = _passwordService.ValidatePasswordStrength(createDto.Password);
                 if (!passwordValidation.IsValid)
                 {
                     return new BaseResponseDto<UserDto> { Success = false, Message = "Mật khẩu không đủ mạnh", Errors = passwordValidation.Errors };
                 }
 
-                // BUG FIX: this path (single-user creation) never required DeptManagerDeptId for
-                // RoleId=5, unlike the bulk Excel/CSV import path which explicitly rejects such rows
-                // (see ImportUsersFromExcelAsync below). Calling this API directly - or any future
-                // caller of it - could create a DeptManager account with no department, and every
-                // department-scoping check across the app (ExamRegistrationController.Approve/Reject,
-                // ExamService.GetActiveMonitorListAsync, ExamSubmissionService.ForceSubmitAsync, ...)
-                // reads managed_department_id from the JWT and treats an empty value as "no
-                // restriction" rather than "no department" - so such an account could act across
-                // every department instead of none. Reject at the source instead of only patching
-                // every consumer.
                 if (createDto.RoleId == 5 && !createDto.DeptManagerDeptId.HasValue)
                 {
                     return new BaseResponseDto<UserDto> { Success = false, Message = "Vai trò Quản lý khoa bắt buộc phải chọn Khoa/Phòng quản lý." };
@@ -232,8 +210,6 @@ namespace BanTayVang.API.Services.Impl
                         return new BaseResponseDto<UserDto> { Success = false, Message = "Mã nhân viên đã tồn tại trong hệ thống (bao gồm cả thùng rác)" };
                 }
 
-                // BUG FIX: same gap as CreateUserAsync above - updating a user to RoleId=5 (or
-                // editing an existing DeptManager) without a DeptManagerDeptId was silently allowed.
                 if (updateDto.RoleId == 5 && !updateDto.DeptManagerDeptId.HasValue)
                 {
                     return new BaseResponseDto<UserDto> { Success = false, Message = "Vai trò Quản lý khoa bắt buộc phải chọn Khoa/Phòng quản lý." };
@@ -375,9 +351,6 @@ namespace BanTayVang.API.Services.Impl
         {
             try
             {
-                // BUG FIX: only checked length >= 6, unlike every other password-setting path
-                // (self-registration, change-password, reset-via-OTP) which run the full
-                // ValidatePasswordStrength check.
                 var passwordValidation = _passwordService.ValidatePasswordStrength(newPassword);
                 if (!passwordValidation.IsValid)
                     return new BaseResponseDto { Success = false, Message = "Mật khẩu không đủ mạnh", Errors = passwordValidation.Errors };
@@ -578,8 +551,6 @@ namespace BanTayVang.API.Services.Impl
                     // Skip admin
                     if (user.RoleId == 1) continue;
 
-                    // BUG FIX: DeptManager callers must only be able to affect users in their own
-                    // department - mirrors CanAccessDepartment used by every other per-user action.
                     if (!string.IsNullOrEmpty(restrictToDepartment) && user.Department != restrictToDepartment)
                     {
                         skippedOtherDept++;
@@ -1098,15 +1069,6 @@ namespace BanTayVang.API.Services.Impl
                     string? finalChucDanh = string.IsNullOrWhiteSpace(jobTitle) ? null : jobTitle;
                     string? finalKhoaPhong = string.IsNullOrWhiteSpace(department) ? null : department;
 
-                    // BUG FIX: the single-user create/edit dialog requires deptManagerDeptId
-                    // whenever roleId is DeptManager (see schemas.ts), but this bulk-import path
-                    // never enforced the equivalent - a row with role "Quản lý" and an empty
-                    // "Khoa/Phòng" column silently created a DeptManager with Department=null and
-                    // DeptManagerDeptId=null. Every DeptManager-scoped check across the app reads
-                    // that claim from the JWT and treats an empty value as "no restriction" rather
-                    // than "no department" (see AuditLogController fix) - so such an account could
-                    // see/act on data across every department instead of none. Reject the row
-                    // instead of silently creating a broken/over-privileged account.
                     if (roleId == 5 && string.IsNullOrEmpty(finalKhoaPhong))
                     {
                         resultDto.Failed++;

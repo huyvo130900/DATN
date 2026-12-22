@@ -28,9 +28,6 @@ namespace BanTayVang.API.Services.Impl.Import
             int rowNumber = 1;
             var seenContents = new HashSet<string>();
 
-            // PERF: nạp bảng tra nội dung đã có trong CSDL MỘT LẦN, thay vì gọi FindDuplicateAsync
-            // cho từng dòng (500 dòng = 500 truy vấn quét bảng, vì điều kiện cũ bọc hàm quanh cột
-            // Content nên không dùng được index).
             var existingByContent = department != "Không thuộc ngân hàng"
                 ? await _questionRepository.GetContentIndexAsync(department)
                 : new Dictionary<string, int>();

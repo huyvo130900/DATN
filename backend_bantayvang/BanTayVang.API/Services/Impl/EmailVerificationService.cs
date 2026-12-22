@@ -106,13 +106,6 @@ namespace BanTayVang.API.Services.Impl
 
             if (!BCrypt.Net.BCrypt.Verify(code, entity.CodeHash))
             {
-                // BUG FIX: read-modify-write (`entity.FailedAttempts += 1` then SaveChanges) is not
-                // atomic - firing several guesses against the same code in parallel lets each
-                // request read the same stale FailedAttempts value before any of them save, so the
-                // counter effectively gets stuck near 1 instead of accumulating, defeating the
-                // MaxFailedAttempts brute-force lockout entirely for anyone guessing concurrently.
-                // Same class of bug already fixed elsewhere in this codebase (e.g. WarningCount) -
-                // ExecuteUpdateAsync translates to an atomic "SET FailedAttempts = FailedAttempts + 1".
                 await _context.EmailVerificationCodes
                     .Where(c => c.Id == entity.Id)
                     .ExecuteUpdateAsync(s => s.SetProperty(c => c.FailedAttempts, c => c.FailedAttempts + 1), cancellationToken);

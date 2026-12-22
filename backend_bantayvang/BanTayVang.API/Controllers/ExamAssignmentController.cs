@@ -55,9 +55,6 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<List<ExamAssignmentDto>>>> GetByUser(int userId)
         {
-            // BUG FIX: every sibling endpoint in this controller (GetByExam, AssignUsers, Remove,
-            // ExtendTime) restricts DeptManager to their own department - this one had no check at
-            // all, letting a DeptManager see which exams ANY user in the whole system is assigned to.
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);
@@ -154,10 +151,6 @@ namespace BanTayVang.API.Controllers
         [Authorize(Policy = "ManagementOnly")]
         public async Task<ActionResult<BaseResponseDto<bool>>> CheckAssignment(int examId, int userId)
         {
-            // BUG FIX: every sibling endpoint here (GetByExam, GetByUser, AssignUsers, Remove,
-            // ExtendTime) restricts a DeptManager to their own department - this one didn't,
-            // letting a DeptManager probe assignment status for any examId/userId combination
-            // regardless of department.
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 var myDepartment = DepartmentAuthHelper.GetDepartmentClaim(User);

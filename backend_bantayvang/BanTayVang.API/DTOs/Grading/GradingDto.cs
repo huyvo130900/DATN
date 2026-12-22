@@ -92,25 +92,6 @@ namespace BanTayVang.API.DTOs.Grading
     }
 
     /// <summary>
-    /// Re-grade request
-    /// </summary>
-    public class RegradeRequestDto
-    {
-        public int ExamSubmissionId { get; set; }
-    }
-
-    /// <summary>
-    /// Export result options
-    /// </summary>
-    public class ExportResultsDto
-    {
-        public int? ExamId { get; set; }
-        public DateTime? FromDate { get; set; }
-        public DateTime? ToDate { get; set; }
-        public string? Department { get; set; }
-    }
-
-    /// <summary>
     /// Represents an item selected in the UI to be exported to Excel
     /// </summary>
     public class SelectedExportItemDto

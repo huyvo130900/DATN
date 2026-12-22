@@ -19,16 +19,3 @@ export function formatDate(dateStr: string | null | undefined): string {
     return dateStr
   }
 }
-
-export function formatDateOnly(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—'
-  try {
-    return new Intl.DateTimeFormat('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(new Date(dateStr))
-  } catch {
-    return dateStr
-  }
-}

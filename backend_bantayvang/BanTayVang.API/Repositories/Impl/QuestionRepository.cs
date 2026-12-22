@@ -308,18 +308,6 @@ namespace BanTayVang.API.Repositories.Impl
             return true;
         }
 
-        public async Task<bool> SoftDeleteAsync(int id, int updatedBy)
-        {
-            var entity = await _context.Questions.FindAsync(id);
-            if (entity == null) return false;
-            
-            entity.IsDeleted = true;
-            entity.UpdatedAt = DateTime.UtcNow.AddHours(7);
-            entity.UpdatedBy = updatedBy;
-            await _context.SaveChangesAsync();
-            return true;
-        }
-
         public async Task<bool> ExistsAsync(int id)
         {
             return await _context.Questions.AnyAsync(c => c.Id == id && c.IsDeleted != true);
@@ -341,9 +329,6 @@ namespace BanTayVang.API.Repositories.Impl
                 .Include(c => c.QuestionOptions)
                 .Where(c => c.IsDeleted != true && c.Department != "Không thuộc ngân hàng");
 
-            // BUG FIX: the categoryId filter was accepted by the controller (danhMucId) but never
-            // threaded through to this query, so GET /api/Question/random?danhMucId=X silently
-            // ignored the filter and returned questions from every category.
             if (categoryId.HasValue)
             {
                 query = query.Where(c => c.QuestionCategoryId == categoryId.Value);

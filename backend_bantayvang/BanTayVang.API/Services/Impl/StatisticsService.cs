@@ -44,12 +44,6 @@ namespace BanTayVang.API.Services.Impl
                 var cheatWarningsQuery = _context.CheatWarnings
                     .Where(c => departmentFilter == null || (c.ExamSubmission != null && c.ExamSubmission.ExamPaper != null && c.ExamSubmission.ExamPaper.Department == departmentFilter));
 
-                // PERF: trước đây khối này là 9 câu CountAsync + 1 câu lấy toàn bộ điểm, mỗi câu
-                // một lượt đi về DB -> 10 round-trip tuần tự chỉ để vẽ mấy ô số trên dashboard
-                // (DbContext không thread-safe nên không chạy song song được).
-                // Giờ gộp các con số cùng bảng vào MỘT truy vấn bằng đếm có điều kiện, và để SQL
-                // tự tính điểm trung bình thay vì kéo cả danh sách điểm về RAM rồi .Average()
-                // trong C# - còn 5 round-trip.
                 var userStats = await usersQuery
                     .GroupBy(_ => 1)
                     .Select(g => new
@@ -268,12 +262,6 @@ namespace BanTayVang.API.Services.Impl
                     StartTime = b.StartTime,
                     SubmitTime = b.SubmitTime,
                     Status = b.Status,
-                    // BUG FIX: this method backs both the ManagementOnly admin/deptmanager view
-                    // (applyPublishGate=false, allowed to see scores anytime) and the self-service
-                    // "my-history" endpoint (applyPublishGate=true) - previously scores/correct-count
-                    // leaked to the student immediately after auto-grading, before the department
-                    // ever clicked "công bố điểm", bypassing the same publish-gate already enforced
-                    // in ExamService.GetMyResultsAsync and GradingController.GetResultDetail.
                     CorrectAnswers = (!applyPublishGate || b.IsPublished) ? b.CorrectAnswers : null,
                     TotalQuestions = b.TotalQuestions,
                     TotalScore = (!applyPublishGate || b.IsPublished) ? b.TotalScore : null,

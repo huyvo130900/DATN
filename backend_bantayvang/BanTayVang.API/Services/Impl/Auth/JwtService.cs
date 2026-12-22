@@ -168,29 +168,6 @@ namespace BanTayVang.API.Services.Impl.Auth
             return int.TryParse(userIdClaim, out var userId) ? userId : null;
         }
 
-        public string? GetUsernameFromToken(string token)
-        {
-            var principal = ValidateToken(token);
-            return principal?.FindFirst("username")?.Value ?? 
-                   principal?.FindFirst(ClaimTypes.Name)?.Value;
-        }
-
-        public bool IsTokenExpired(string token)
-        {
-            try
-            {
-                var tokenHandler = new JwtSecurityTokenHandler();
-                var jsonToken = tokenHandler.ReadJwtToken(token);
-                
-                return jsonToken.ValidTo < DateTime.UtcNow;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Error checking token expiration");
-                return true; // Assume expired if we can't read it
-            }
-        }
-
         public DateTime? GetTokenExpiration(string token)
         {
             try
@@ -247,33 +224,6 @@ namespace BanTayVang.API.Services.Impl.Auth
             }
         }
 
-        public bool ValidatePasswordResetToken(string token, int userId)
-        {
-            try
-            {
-                var principal = ValidateToken(token);
-                if (principal == null)
-                    return false;
-
-                // Check purpose
-                var purpose = principal.FindFirst("purpose")?.Value;
-                if (purpose != "password_reset")
-                    return false;
-
-                // Check user ID
-                var tokenUserId = principal.FindFirst("user_id")?.Value;
-                if (!int.TryParse(tokenUserId, out var parsedUserId) || parsedUserId != userId)
-                    return false;
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Error validating password reset token");
-                return false;
-            }
-        }
-
         #region Private Helper Methods
 
         private static BanTayVang.API.Models.Enums.UserRole GetUserRole(int? roleId)
@@ -289,11 +239,6 @@ namespace BanTayVang.API.Services.Impl.Auth
                 4 => BanTayVang.API.Models.Enums.UserRole.Supervisor, // Obsolete
 #pragma warning restore CS0618
                 5 => BanTayVang.API.Models.Enums.UserRole.DeptManager,
-                // BUG FIX: RoleId 6 (ThiSinhNgoai / external candidate) fell through to the
-                // default and got labeled "Student" in the JWT Role claim. Harmless today only
-                // because every current check reads the numeric role_id claim instead of this one,
-                // but it mislabels external candidates in anything that does read Role (audit
-                // trails, future [Authorize(Roles=...)] checks).
                 6 => BanTayVang.API.Models.Enums.UserRole.ThiSinhNgoai,
                 _ => BanTayVang.API.Models.Enums.UserRole.Student
             };

@@ -19,14 +19,6 @@ namespace BanTayVang.API.Services.Interfaces.Validation
         Task<ValidationResultDto> ValidateCreateExamAsync(CreateExamPaperDto createDto, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Validates exam update data
-        /// </summary>
-        /// <param name="updateDto">Exam update data</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Validation result</returns>
-        Task<ValidationResultDto> ValidateUpdateExamAsync(UpdateExamPaperDto updateDto, CancellationToken cancellationToken = default);
-
-        /// <summary>
         /// Validates exam start request
         /// </summary>
         /// <param name="startDto">Exam start data</param>
@@ -34,24 +26,6 @@ namespace BanTayVang.API.Services.Interfaces.Validation
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>Validation result</returns>
         Task<ValidationResultDto> ValidateStartExamAsync(StartExamDto startDto, int userId, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Validates answer submission
-        /// </summary>
-        /// <param name="answerDto">Answer data</param>
-        /// <param name="userId">User ID</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Validation result</returns>
-        Task<ValidationResultDto> ValidateAnswerSubmissionAsync(SubmitAnswerDto answerDto, int userId, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Validates exam submission
-        /// </summary>
-        /// <param name="submitDto">Submission data</param>
-        /// <param name="userId">User ID</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Validation result</returns>
-        Task<ValidationResultDto> ValidateExamSubmissionAsync(SubmitExamDto submitDto, int userId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Validates user permissions for exam operations

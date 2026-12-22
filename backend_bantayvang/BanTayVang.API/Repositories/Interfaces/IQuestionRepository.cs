@@ -10,7 +10,6 @@ namespace BanTayVang.API.Repositories.Interfaces
         Task<PagedResultDto<Question>> GetFilteredAsync(QuestionFilterDto filter);
         Task<int> GetFilteredCountAsync(QuestionFilterDto filter);
         Task<List<Question>> GetByKhoaPhongAsync(string department);
-        Task<bool> SoftDeleteAsync(int id, int updatedBy);
         Task<List<Question>> GetRandomQuestionsAsync(int count, int? categoryId = null);
         Task<Question?> GetWithChoicesAsync(int id);
 

@@ -76,12 +76,6 @@ namespace BanTayVang.API.Controllers
         /// <summary>
         /// Xóa file đã upload (chỉ Admin)
         /// </summary>
-        // BUG FIX: uploaded files carry no department/ownership metadata at all (just a folder
-        // slug), so there was no way for a DeptManager-scoped check here to mean anything - yet
-        // this was ManagementOnly, letting any DeptManager delete any file (question/exam images
-        // of OTHER departments) as long as they knew or could guess the URL. Nothing in the
-        // frontend ever calls this endpoint anyway (grepped - only image upload is used), so
-        // restricting to Admin only costs no real functionality.
         [HttpDelete]
         [Authorize(Policy = "AdminOnly")]
         public async Task<ActionResult<BaseResponseDto>> DeleteFile([FromQuery] string fileUrl)

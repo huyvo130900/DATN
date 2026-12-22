@@ -57,12 +57,6 @@ namespace BanTayVang.API.Controllers
             if (DepartmentAuthHelper.IsDeptManager(User))
             {
                 var myDepartmentId = DepartmentAuthHelper.GetDeptManagerDepartmentId(User);
-                // BUG FIX: `campaign.DepartmentId != myDepartmentId` is false when BOTH are null -
-                // a DeptManager with no managed_department_id could view statistics for any
-                // "shared" campaign (DepartmentId=null, i.e. not scoped to one department).
-                // myDepartmentId == null must always fail closed regardless of the campaign.
-                // A campaign can now be scoped to 1-n departments (ExamCampaignDepartments) instead
-                // of one - check membership there instead of the old single DepartmentId column.
                 var campaignExists = await _context.ExamCampaigns.AnyAsync(k => k.Id == examCampaignId);
                 var isLinkedToMyDept = myDepartmentId != null && await _context.Set<BanTayVang.API.Models.ExamCampaignDepartment>()
                     .AnyAsync(kd => kd.ExamCampaignId == examCampaignId && kd.DepartmentId == myDepartmentId.Value);

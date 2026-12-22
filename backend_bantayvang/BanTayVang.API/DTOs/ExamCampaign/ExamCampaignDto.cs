@@ -60,12 +60,6 @@ namespace BanTayVang.API.DTOs.ExamCampaign
 
         public string? OrganizedBy { get; set; }
 
-        // BUG FIX: these had no server-side range check at all - only the frontend form
-        // (ky-thi/schemas.ts) validated them, so anyone calling the API directly (Postman,
-        // script, a future alternate client) could set e.g. DurationMinutes to a negative
-        // number. That breaks IsExamExpired's math (examEndTime ends up BEFORE the exam even
-        // starts), causing AutoSubmitExpiredExamsJob to auto-submit the session the instant a
-        // student begins. Mirrors the same limits already enforced on ExamGenerationConfigDto.
         [Range(0, 200, ErrorMessage = "Số câu đúng tối thiểu phải từ 0 đến 200")]
         public int? MinPassQuestions { get; set; }
 

@@ -35,9 +35,6 @@ namespace BanTayVang.API.Hubs
             if (!DepartmentAuthHelper.IsAdmin(Context.User!) && !DepartmentAuthHelper.IsDeptManager(Context.User!))
                 throw new HubException("Không có quyền giám sát kỳ thi.");
 
-            // BUG FIX: `if (myDeptId.HasValue)` skipped this whole check for a DeptManager whose
-            // managed_department_id claim is empty, letting them join monitoring for any campaign.
-            // A campaign can now be scoped to 1-n departments (DepartmentIds) instead of one.
             if (DepartmentAuthHelper.IsDeptManager(Context.User!))
             {
                 var myDeptId = DepartmentAuthHelper.GetDeptManagerDepartmentId(Context.User!);

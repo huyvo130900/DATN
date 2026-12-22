@@ -34,13 +34,5 @@ namespace BanTayVang.API.Repositories.Impl
             return await _dbSet
                 .CountAsync(c => c.ExamSubmissionId == examSubmissionId);
         }
-
-        public async Task<List<CheatWarning>> GetByExamSubmissionIdAsync(int examSubmissionId)
-        {
-            return await _dbSet
-                .Where(c => c.ExamSubmissionId == examSubmissionId)
-                .OrderByDescending(c => c.ActionTime)
-                .ToListAsync();
-        }
     }
 }

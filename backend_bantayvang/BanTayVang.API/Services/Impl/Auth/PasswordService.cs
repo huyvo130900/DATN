@@ -52,23 +52,6 @@ namespace BanTayVang.API.Services.Impl.Auth
             }
         }
 
-        public string GenerateSalt()
-        {
-            try
-            {
-                // Generate 32 bytes of random data for salt
-                var saltBytes = new byte[32];
-                using var rng = RandomNumberGenerator.Create();
-                rng.GetBytes(saltBytes);
-                return Convert.ToBase64String(saltBytes);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error generating salt");
-                throw new InvalidOperationException("Failed to generate salt", ex);
-            }
-        }
-
         // TEMP: độ mạnh mật khẩu hạ xuống chỉ còn yêu cầu tối thiểu 6 ký tự để tiện demo/quay video
         // (trước đây bắt buộc 8+ ký tự kèm hoa/thường/số/ký tự đặc biệt). Cần khôi phục lại rule
         // đầy đủ (comment cũ đã lưu bên dưới) trước khi triển khai thật.
@@ -140,60 +123,7 @@ namespace BanTayVang.API.Services.Impl.Auth
             */
         }
 
-        public string GenerateSecurePassword(int length = 16)
-        {
-            if (length < 12)
-                throw new ArgumentException("Password length must be at least 12 characters", nameof(length));
-
-            const string lowercase = "abcdefghijklmnopqrstuvwxyz";
-            const string uppercase = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-            const string numbers = "0123456789";
-            const string specialChars = "!@#$%^&*()_+-=[]{}|;:,.<>?";
-
-            var allChars = lowercase + uppercase + numbers + specialChars;
-            var password = new StringBuilder();
-
-            using var rng = RandomNumberGenerator.Create();
-
-            // Ensure at least one character from each category
-            password.Append(GetRandomChar(lowercase, rng));
-            password.Append(GetRandomChar(uppercase, rng));
-            password.Append(GetRandomChar(numbers, rng));
-            password.Append(GetRandomChar(specialChars, rng));
-
-            // Fill the rest randomly
-            for (int i = 4; i < length; i++)
-            {
-                password.Append(GetRandomChar(allChars, rng));
-            }
-
-            // Shuffle the password
-            return ShuffleString(password.ToString(), rng);
-        }
-
         #region Private Helper Methods
-
-        private static char GetRandomChar(string chars, RandomNumberGenerator rng)
-        {
-            var bytes = new byte[4];
-            rng.GetBytes(bytes);
-            var randomIndex = Math.Abs(BitConverter.ToInt32(bytes, 0)) % chars.Length;
-            return chars[randomIndex];
-        }
-
-        private static string ShuffleString(string input, RandomNumberGenerator rng)
-        {
-            var array = input.ToCharArray();
-            for (int i = array.Length - 1; i > 0; i--)
-            {
-                var bytes = new byte[4];
-                rng.GetBytes(bytes);
-                var randomIndex = Math.Abs(BitConverter.ToInt32(bytes, 0)) % (i + 1);
-                (array[i], array[randomIndex]) = (array[randomIndex], array[i]);
-            }
-            return new string(array);
-        }
-
         private static bool ContainsCommonPatterns(string password)
         {
             var commonPatterns = new[]

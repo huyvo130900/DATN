@@ -78,10 +78,6 @@ namespace BanTayVang.API.Services.Impl
                     .Include(a => a.User)
                     .ToListAsync();
 
-                // PERF: trước đây mỗi dòng phân công tốn 1 truy vấn tìm bài làm, cộng 1 truy vấn
-                // nữa lấy MinPassQuestions của kỳ thi - thí sinh được giao 20 đề = tới 40 truy vấn
-                // phụ, mà trang "Phòng chờ thi" còn tự gọi lại mỗi 30 giây. Giờ nạp trước cả hai
-                // trong 2 truy vấn rồi tra trong bộ nhớ.
                 var assignedExamIds = assignments.Select(a => a.ExamId).Distinct().ToList();
 
                 var submissionsByExamPaper = (await _context.ExamSubmissions
@@ -136,22 +132,6 @@ namespace BanTayVang.API.Services.Impl
                         // Lấy tổng điểm của đề thi
                         totalScore = a.Exam?.TotalScore;
 
-                        // BUG FIX: this compared examSubmission.TotalScore (always normalized to a
-                        // 0-10 scale by ExamSubmissionService.CalculateTotalScore) against half of
-                        // ExamPaper.TotalScore, which UpdateExamAsync/CreateExamAsync set to the RAW
-                        // QUESTION COUNT (10, 20, 50...), not a 0-10 value - comparing a normalized
-                        // score against a raw-count-derived threshold. It only ever produced a
-                        // sensible result by coincidence for a paper with exactly 10 questions; for
-                        // any other count it silently made passing impossible (>10 questions) or
-                        // trivially easy (<10 questions). Use the same CorrectAnswers/MinPassQuestions
-                        // comparison already established as the canonical pass rule elsewhere
-                        // (ExamService.GetMyResultsAsync).
-                        // BUG FIX: precedence used to be ExamPaper-first / ExamCampaign-second (and
-                        // left datYeuCau null/undetermined when nothing was configured), the reverse
-                        // of the canonical rule used everywhere else (GradingService.cs x3,
-                        // ExamService.GetMyResultsAsync). Now uses the same shared PassRuleHelper
-                        // instead of a locally copy-pasted version, to avoid the two silently
-                        // drifting the next time this rule needs to change.
                         int? campaignMinPassQuestions = null;
                         if (examSubmission.ExamCampaignId.HasValue)
                         {
@@ -227,12 +207,6 @@ namespace BanTayVang.API.Services.Impl
                 int count = 0;
                 foreach (var userId in dto.UserIds)
                 {
-                    // BUG FIX: this used to check AnyAsync(...) with no IsActive filter, so a user
-                    // who was ever assigned then removed (RemoveAssignmentAsync only soft-deletes via
-                    // IsActive=false, never deletes the row) could NEVER be re-assigned again - this
-                    // loop would find their old inactive row, silently `continue`, and report success
-                    // with a lower count while doing nothing for that user. Now reactivates the
-                    // existing row instead of treating "a row exists" as "already assigned".
                     var existing = await _context.ExamAssignments
                         .FirstOrDefaultAsync(a => a.ExamId == dto.ExamId && a.UserId == userId);
                     if (existing != null)
@@ -322,13 +296,6 @@ namespace BanTayVang.API.Services.Impl
                     .Select(a => (int?)a.Id)
                     .FirstOrDefaultAsync();
 
-                // BUG FIX: this used to load the ExamAssignment entity, read-modify-write
-                // ExtraMinutes/Note in memory, then SaveChangesAsync - a classic lost-update.
-                // Two supervisors (or one double-clicking) extending the same student's time
-                // concurrently would both read the same starting ExtraMinutes, and the second
-                // SaveChangesAsync would silently overwrite the first extension instead of
-                // stacking. ExecuteUpdateAsync's SetProperty expressions are translated to a
-                // single atomic "SET X = X + @p" UPDATE, so concurrent extensions always stack.
                 if (assignmentId.HasValue)
                 {
                     await _context.ExamAssignments
